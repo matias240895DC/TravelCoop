@@ -1,0 +1,54 @@
+# Librerías del proyecto. El .venv y Docker instalan desde acá, con estas versiones.
+
+# Arma la API: recibe los pedidos y devuelve las respuestas.
+fastapi==0.163.1
+
+# Enciende esa API y la deja escuchando en un puerto.
+uvicorn==0.54.0
+
+# Revisa el estilo del código antes de subirlo.
+ruff==0.17.6
+
+# Define la forma de los datos que entran y salen, y avisa si vienen mal.
+pydantic==2.14.3
+
+# Habla con la base de datos desde Python.
+sqlalchemy==2.1.10
+
+# Aplica los cambios de la base, en orden, en la máquina de cada uno.
+alembic==1.20.1
+
+# Estas las usa FastAPI por dentro. Van fijadas para que a todos les quede igual.
+
+# Motor sobre el que está construida FastAPI.
+starlette==1.10.0
+
+# La parte rápida de Pydantic, escrita en otro lenguaje.
+pydantic_core==2.50.4
+
+# Completa los tipos de Pydantic cuando revisa un dato.
+annotated-types==0.8.0
+
+# Lee las anotaciones de las funciones para armar la documentación de la API.
+annotated-doc==0.0.6
+
+# Revisa los tipos de Python en tiempo de ejecución.
+typing-inspection==0.4.5
+
+# Permite usar tipos de Python nuevos en esta versión.
+typing_extensions==4.16.0
+
+# Organiza tareas que esperan, como un pedido que todavía no terminó.
+anyio==4.16.0
+
+# Arma los comandos de la terminal, por ejemplo el de Uvicorn.
+click==8.5.1
+
+# Traduce el HTTP, el idioma entre el navegador y el servidor.
+h11==0.16.0
+
+# Valida dominios y direcciones web.
+idna==3.20
+
+# Deja preparadas las mediciones del servidor. Hoy no se usan.
+opentelemetry-api==1.45.2

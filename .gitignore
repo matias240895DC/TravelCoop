@@ -1,0 +1,64 @@
+# Este archivo está en la raíz y vale para todo el repositorio.
+# Cubre api/ ahora y frontend/ cuando esa carpeta exista.
+# Una regla sin carpeta en el nombre ignora ese archivo en cualquier lado.
+# Por ejemplo, .env ignora api/.env. No hace falta repetir la regla adentro de api/.
+
+# Secretos y variables de entorno.
+# Ahí suelen estar contraseñas, claves y datos de la base.
+# Si se suben, quedan guardados en GitHub y cualquiera con acceso al repo los ve.
+.env
+.env.*
+
+# Plantilla sin valores reales. Esta sí se sube, para que el equipo sepa qué variables hay que crear en su propio .env.
+!.env.example
+
+# Carpetas del entorno virtual de Python.
+# Adentro están las librerías instaladas en tu máquina. Cada uno las instala en la suya, no se comparten por Git.
+# La de este proyecto está en api/.venv.
+.venv/
+venv/
+env/
+
+# Caché que Python crea solo al ejecutar el código. Se vuelve a generar y no hace falta guardarla.
+__pycache__/
+*.py[cod]
+
+# Datos de empaquetado de Python. Aparecen al armar una librería y no son el código del proyecto.
+*.egg-info/
+dist/
+build/
+
+# Caché de herramientas de revisión de Python. Solo sirve en la computadora de quien las corrió.
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Archivos locales de Docker, como una configuración propia de tu máquina.
+# El Dockerfile compartido sí se sube. Estos con terminación .local, no.
+*.local
+
+# Frontend. La carpeta todavía no existe.
+# Quedan anotadas para que, cuando se cree, no se suban las librerías ni lo que genera el build.
+node_modules/
+.next/
+out/
+.nuxt/
+coverage/
+
+# Archivos que crean Windows y macOS. No tienen que ver con el proyecto.
+.DS_Store
+Thumbs.db
+Desktop.ini
+ehthumbs.db
+
+# Configuración personal de editores. Cada persona usa la suya.
+.idea/
+.vscode/
+
+# Copias temporales que dejan algunos editores al cerrarse mal.
+*.swp
+*.swo
+*~
+
+# Registros de ejecución. Pueden tener datos internos y se generan de nuevo al correr el sistema.
+*.log
