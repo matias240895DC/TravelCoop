@@ -1,0 +1,76 @@
+# Este archivo le dice a Docker qué programas encender y cómo se conectan.
+# Compose lee el .env de esta misma carpeta y reemplaza lo que está escrito como ${NOMBRE}.
+
+# Lista de programas. Acá hay dos: la aplicación y la base de datos.
+services:
+
+  # La aplicación de TravelCoop. Se construye con el Dockerfile de esta carpeta.
+  app:
+
+    # El punto significa "esta carpeta". Docker busca ahí el Dockerfile y arma la imagen.
+    build: .
+
+    # Variables que el contenedor va a poder leer, por ejemplo APP_ENV.
+    # El .env no se copia adentro de la imagen: se carga al encender.
+    env_file:
+      - .env
+
+    # Puerto de tu computadora : puerto de adentro del contenedor.
+    # Si APP_PORT vale 8000, abrir localhost:8000 llega al puerto 8000 de la aplicación.
+    ports:
+      - "${APP_PORT}:8000"
+
+    # La aplicación no arranca hasta que la base cumpla la condición de abajo.
+    depends_on:
+      db:
+        # Espera a que el control de salud de db haya pasado, no solo a que el contenedor exista.
+        condition: service_healthy
+
+    # Carpeta de tu proyecto : carpeta /app de adentro del contenedor.
+    # Si editás un archivo en tu máquina, el contenedor ve ese cambio sin reconstruir la imagen.
+    volumes:
+      - .:/app
+
+  # La base de datos. Usa una imagen ya hecha, no el Dockerfile.
+  db:
+
+    # postgres es el programa. 17 es la versión de esa imagen oficial.
+    image: postgres:17
+
+    # PostgreSQL toma de acá el usuario, la clave y el nombre de la base:
+    # POSTGRES_USER, POSTGRES_PASSWORD y POSTGRES_DB.
+    env_file:
+      - .env
+
+    # Desde tu computadora te conectás a localhost, en el puerto que dice POSTGRES_PORT.
+    # Adentro del contenedor PostgreSQL escucha siempre en el 5432.
+    ports:
+      - "${POSTGRES_PORT}:5432"
+
+    # El nombre de la izquierda es un disco de Docker. La ruta de la derecha es donde
+    # PostgreSQL guarda sus archivos. Si apagás el contenedor, los datos siguen en ese disco.
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+    # Cada tanto Docker pregunta si la base ya acepta conexiones.
+    healthcheck:
+
+      # pg_isready responde si PostgreSQL ya está listo.
+      # El doble $$ llega al contenedor como un solo $: lo lee la base, no Compose.
+      # Usa el usuario y la base que vinieron en el .env.
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+
+      # Hacé esa pregunta cada 5 segundos.
+      interval: 5s
+
+      # Si una pregunta tarda más de 5 segundos, contala como fallida.
+      timeout: 5s
+
+      # Si falla 10 veces seguidas, la base queda marcada como enferma y la app no arranca.
+      retries: 10
+
+# Discos que Compose tiene que crear. El nombre tiene que coincidir con el de volumes de db.
+volumes:
+
+  # Disco vacío. Docker lo crea la primera vez y lo reutiliza después.
+  postgres_data:

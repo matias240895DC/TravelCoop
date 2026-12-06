@@ -1,0 +1,9 @@
+# Esto no entra a la imagen. El .env llega al contenedor por configuración, no copiado adentro.
+.venv
+venv
+env
+.env
+.git
+__pycache__
+*.py[cod]
+*.log
