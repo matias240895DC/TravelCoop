@@ -4,6 +4,516 @@ TravelCoop es una plataforma de viajes compartidos. Una persona publica un viaje
 
 No es solo carpooling. Cada viaje funciona como un grupo: ahí se coordinan lugares y gastos. El hospedaje, las comidas y las actividades son opcionales.
 
+## Carpetas
+
+El servidor y la pantalla van en carpetas distintas, para que no se mezclen.
+
+```text
+TravelCoop
+├── README.md            esta guía, Docker, la forma de trabajar y Git
+├── .gitignore           qué no se sube, para api y para frontend
+└── api
+    ├── main.py            arranca la API y conecta el router maestro
+    ├── routers            el maestro incluye cada router. Cada router llama a su controller
+    ├── controllers        reciben el pedido y llaman a services
+    ├── services           la lógica. Llaman a los esquemas
+    ├── schemas            los esquemas, el Model de los datos
+    ├── config
+    │   ├── bd             conexión y configuración de la base
+    │   └── helpers        funciones de apoyo y optimización
+    ├── Dockerfile
+    ├── docker-compose.yml
+    ├── docker.md          la misma guía de Docker, dentro de api
+    ├── .env               claves de tu máquina, no se sube
+    ├── .env.example       plantilla de esas claves, sí se sube
+    ├── requirements.txt
+    └── .venv              Python de tu máquina, no se sube
+```
+
+- `api/` es el servidor, la base de datos y Docker. Lo que ya está armado vive ahí.
+- `frontend/` va a ser la pantalla. Esa carpeta se crea cuando empiece esa parte, al lado de `api/`.
+
+Los comandos de Git se corren en la raíz, donde está este archivo. Los de Python y Docker se corren dentro de `api/`.
+
+## Cómo se trabaja en la API
+
+La API se trabaja con MVC. Cada carpeta llama a la siguiente, siempre en este orden.
+
+MVC quiere decir Model, View, Controller:
+
+| Letra | Nombre | En este proyecto |
+| --- | --- | --- |
+| M | Model | El esquema de los datos. Vive en `schemas` |
+| V | View | Lo que ve la persona. La pantalla va a estar en `frontend`. Mientras tanto, la API devuelve datos y Swagger muestra las rutas |
+| C | Controller | Recibe el pedido y arma la respuesta. Vive en `controllers` |
+
+`routers` es la puerta de las direcciones. `services` es la lógica. El controller llama a `services`, y el service llama a `schemas`.
+
+El pedido recorre esta relación, siempre en este orden:
+
+```text
+main.py
+   llama al router maestro
+router maestro
+   incluye cada router
+routers
+   llama al controller
+controllers
+   llama al service
+services
+   llama al schema
+```
+
+El ejemplo de abajo usa la pieza `ejemplo`, para que no se mezcle con una tarea real como viajes o usuarios. Cuando se arme una tarea de verdad, se cambia `ejemplo` por el nombre de esa pieza.
+
+```text
+main.py                 llama a routers.master
+routers.master          incluye routers.ejemplo
+routers.ejemplo         llama a controllers.ejemplo
+controllers.ejemplo     llama a services.ejemplo
+services.ejemplo        llama a schemas.ejemplo
+```
+
+1. `main.py` arranca el servidor y llama solo al router maestro.
+2. `routers.master` incluye cada router que se vaya creando. Cuando aparece un router nuevo, se suma en el maestro.
+3. `routers.ejemplo` define las direcciones. Cada función del router llama a una función de `controllers.ejemplo`.
+4. `controllers.ejemplo` recibe el pedido, llama a `services.ejemplo` y devuelve la respuesta.
+5. `services.ejemplo` tiene la lógica. Cuando necesita el dato, llama a `schemas.ejemplo`.
+6. `schemas.ejemplo` es el Model: la forma de los datos que entran y los que salen.
+
+`config/bd` guarda la conexión y la configuración de la base. `config/helpers` guarda funciones de apoyo y optimización. El service puede usar esas dos carpetas cuando la tarea lo necesita.
+
+### Ejemplo de cómo se llama cada archivo
+
+Este ejemplo muestra la forma. Usa el nombre `ejemplo`. No es una tarea de TravelCoop: cuando se arme viajes, usuario u otra pieza, se copia esta forma y se cambia el nombre.
+
+El prefijo sale de `API_PREFIX` en el `.env`. Se pone una sola vez, en `main.py`, cuando se conecta el router maestro. El valor de hoy es `/api`.
+
+El maestro y cada router declaran sus direcciones sin repetir ese prefijo. El controller tampoco lo agrega. Si el maestro o un router pone `/api` y `main.py` también lo pone al conectarlo, la dirección queda `/api/api/ejemplos`.
+
+Los nombres de archivo usan guion bajo, no un punto en el medio. `router_master.py` se puede importar. `router.master.py` no, porque Python lee ese punto como otra carpeta.
+
+#### En `main.py`
+
+`main.py` lee el prefijo del `.env` y conecta solo el router maestro.
+
+```python
+import os
+
+from fastapi import FastAPI
+from routers import router_master
+
+api_prefix = os.environ.get("API_PREFIX", "/api")
+
+app = FastAPI(title="TravelCoop")
+
+app.include_router(router_master.router, prefix=api_prefix)
+```
+
+`include_router` conecta el `router` de `routers/router_master.py` y le agrega el prefijo. `main.py` no incluye uno por uno los routers de viajes, usuarios u otra pieza. Eso lo hace el maestro.
+
+#### En `routers.master`
+
+Archivo: `routers/router_master.py`. Junta todos los routers. No pone `/api`.
+
+```python
+from fastapi import APIRouter
+
+from routers import router_ejemplo
+
+router = APIRouter()
+
+router.include_router(router_ejemplo.router)
+```
+
+Cuando se crea otro router, se suma en este archivo:
+
+```python
+from fastapi import APIRouter
+
+from routers import router_ejemplo, router_otra_pieza
+
+router = APIRouter()
+
+router.include_router(router_ejemplo.router)
+router.include_router(router_otra_pieza.router)
+```
+
+#### En `routers.ejemplo`
+
+Archivo: `routers/router_ejemplo.py`. Cada función declara una dirección y llama al controller. Este archivo no vuelve a poner `/api`.
+
+```python
+from fastapi import APIRouter
+
+from controllers import ejemplo as ejemplo_controller
+from schemas.ejemplo import Ejemplo, EjemploCreate, EjemploFiltros, EjemplosPaginados
+
+router = APIRouter(tags=["Ejemplo"])
+
+
+@router.get("/ejemplos", summary="Listar ejemplos", response_model=EjemplosPaginados)
+def listar_ejemplos(filtros: EjemploFiltros) -> EjemplosPaginados:
+    return ejemplo_controller.listar_ejemplos(filtros)
+
+
+@router.get("/ejemplos/{id}", summary="Obtener un ejemplo", response_model=Ejemplo)
+def ver_ejemplo(id: int) -> Ejemplo:
+    return ejemplo_controller.ver_ejemplo(id)
+
+
+@router.post("/ejemplos", summary="Crear un ejemplo", response_model=Ejemplo, status_code=201)
+def crear_ejemplo(ejemplo: EjemploCreate) -> Ejemplo:
+    return ejemplo_controller.crear_ejemplo(ejemplo)
+```
+
+`main.py` agrega el prefijo al conectar el maestro. Las direcciones quedan `/api/ejemplos` y `/api/ejemplos/{id}`.
+
+`listar_ejemplos` del router llama a `ejemplo_controller.listar_ejemplos`. El router no resuelve la lógica y no habla con la base.
+
+#### En `controllers.ejemplo`
+
+Archivo: `controllers/ejemplo.py`. El router llama a esta función. El controller llama al service y devuelve lo que el service resolvió. Acá no se agrega `/api`.
+
+```python
+from schemas.ejemplo import Ejemplo, EjemploCreate, EjemploFiltros, EjemplosPaginados
+from services import ejemplo as ejemplo_service
+
+
+def listar_ejemplos(filtros: EjemploFiltros) -> EjemplosPaginados:
+    return ejemplo_service.listar_ejemplos(filtros)
+
+
+def ver_ejemplo(id: int) -> Ejemplo:
+    return ejemplo_service.ver_ejemplo(id)
+
+
+def crear_ejemplo(ejemplo: EjemploCreate) -> Ejemplo:
+    return ejemplo_service.crear_ejemplo(ejemplo)
+```
+
+La llamada queda así: el router ejecuta `ejemplo_controller.listar_ejemplos(filtros)`, y esa función del controller ejecuta `ejemplo_service.listar_ejemplos(filtros)`.
+
+#### En `services.ejemplo`
+
+Archivo: `services/ejemplo.py`. El controller llama a esta función. Acá está la lógica. El service usa el schema para la forma de los datos.
+
+```python
+from schemas.ejemplo import Ejemplo, EjemploCreate, EjemploFiltros, EjemplosPaginados
+
+
+def listar_ejemplos(filtros: EjemploFiltros) -> EjemplosPaginados:
+    # Acá va la lógica de la lista.
+    # El resultado se arma con el schema EjemplosPaginados.
+    return EjemplosPaginados(items=[], total=0)
+
+
+def ver_ejemplo(id: int) -> Ejemplo:
+    # Acá se busca el ejemplo por id.
+    return Ejemplo(id=id, nombre="")
+
+
+def crear_ejemplo(ejemplo: EjemploCreate) -> Ejemplo:
+    # Acá se valida y se guarda.
+    return Ejemplo(id=1, nombre=ejemplo.nombre)
+```
+
+La llamada queda así: el controller ejecuta `ejemplo_service.listar_ejemplos(filtros)`, y el service usa `schemas.ejemplo` para devolver los datos con la forma acordada.
+
+#### En `schemas.ejemplo`
+
+Archivo: `schemas/ejemplo.py`. El service llama a estos esquemas. Acá se define qué datos tiene un ejemplo.
+
+```python
+from pydantic import BaseModel
+
+
+class EjemploCreate(BaseModel):
+    nombre: str
+
+
+class Ejemplo(BaseModel):
+    id: int
+    nombre: str
+
+
+class EjemploFiltros(BaseModel):
+    nombre: str | None = None
+
+
+class EjemplosPaginados(BaseModel):
+    items: list[Ejemplo]
+    total: int
+```
+
+El recorrido de listar ejemplos, de punta a punta:
+
+```text
+main.py llama a routers.master
+routers.master incluye routers.ejemplo
+routers.ejemplo, en listar_ejemplos, llama a controllers.ejemplo
+controllers.ejemplo, en listar_ejemplos, llama a services.ejemplo
+services.ejemplo, en listar_ejemplos, usa schemas.ejemplo
+```
+
+### Nombres de los archivos
+
+Cada pieza usa el mismo nombre en todas las carpetas. Si la pieza es el viaje, el nombre es `viaje`.
+
+El nombre para hablar del archivo es la carpeta, un punto y la pieza:
+
+| Nombre | Archivo en el disco | Qué contiene |
+| --- | --- | --- |
+| `routers.master` | `routers/router_master.py` | Incluye cada router. `main.py` llama solo a este |
+| `routers.viaje` | `routers/router_viaje.py` | Las direcciones. Llama a `controllers.viaje` |
+| `controllers.viaje` | `controllers/viaje.py` | Las funciones que usa el router. Llama a `services.viaje` |
+| `services.viaje` | `services/viaje.py` | La lógica de los viajes. Llama a `schemas.viaje` |
+| `schemas.viaje` | `schemas/viaje.py` | El esquema del viaje, el Model |
+| `bd.viaje` | `config/bd/viaje.py` | Lo que el viaje lee o guarda en la base |
+| `helpers.viaje` | `config/helpers/viaje.py` | Funciones de apoyo de los viajes |
+
+En Python, el punto del nombre significa carpeta. Por eso `controllers.viaje` es el archivo `viaje.py` adentro de `controllers`. El `.py` es la extensión. El archivo no se llama `controllers.viaje.py`, porque ese punto le impediría a Python importarlo como `controllers.viaje`.
+
+Otra pieza repite la misma regla. Usuario queda así:
+
+- `routers/router_usuario.py`, que se nombra `routers.usuario`
+- `controllers/usuario.py`, que se nombra `controllers.usuario`
+- `services/usuario.py`, que se nombra `services.usuario`
+
+En una tarea real se usa el mismo orden. `main.py` llama a `routers.master`. `routers.master` incluye `routers.viaje`. `routers.viaje` llama a `controllers.viaje`. `controllers.viaje` llama a `services.viaje`. `services.viaje` llama a `schemas.viaje`. El ejemplo de código de más arriba usa `ejemplo` para no ocupar esos nombres.
+
+### Dónde va cada tarea
+
+Cuando te toca una tarea, creás los archivos de esa pieza en cada capa. Si la tarea es "buscar viajes":
+
+| Archivo | Qué se hace ahí |
+| --- | --- |
+| `routers/router_viaje.py` | La dirección para buscar viajes. Llama al controller |
+| `controllers/viaje.py` | Recibir la búsqueda y llamar a `services.viaje` |
+| `services/viaje.py` | Filtrar por origen, destino y fecha. Llama a `schemas.viaje` |
+| `schemas/viaje.py` | La forma de los datos del viaje |
+| `config/bd/viaje.py` | La consulta a la base, si esa búsqueda la necesita |
+| `config/helpers/viaje.py` | Una función que esa búsqueda comparte con otra parte |
+
+Una persona puede tener una sola tarea y crear varios archivos, porque la misma tarea pasa por el router, el controller y el service. Todo eso va en archivos, no adentro de `main.py`.
+
+### Qué hay hoy y qué falta completar
+
+Las carpetas `routers`, `controllers`, `services` y `config` ya están creadas. En `routers` el archivo maestro es `router_master.py`. `main.py` conecta solo ese maestro, con `prefix=api_prefix` leído de `API_PREFIX`. El maestro incluye `router_health.py`, y la ruta de prueba queda en `/api/health`. La carpeta `schemas` se crea cuando se arme el primer esquema. Cuando se cree un router nuevo, se suma en `router_master.py` sin repetir el prefijo. Así ninguna dirección queda `/api/api`.
+
+## Cómo arrancar Docker y el proyecto
+
+Docker levanta el mismo Python y la misma base en cada computadora. Nadie instala PostgreSQL a mano.
+
+Hacé estos pasos la primera vez. Después, para trabajar, alcanza con abrir Docker y encender los contenedores.
+
+### 1. Descargar Docker
+
+Entrá a [Docker Desktop](https://www.docker.com/products/docker-desktop/) y bajá el instalador de tu sistema.
+
+### 2. Instalarlo según tu sistema
+
+#### Windows
+
+1. Abrí el instalador.
+2. Dejá **Per-user installation**. Instala Docker para tu usuario.
+3. Dejá el motor **WSL 2**. Las imágenes de este proyecto, Python y PostgreSQL, son de Linux, y WSL 2 las corre.
+4. El acceso directo del escritorio puede quedar marcado.
+5. Terminá la instalación. Si pide reiniciar, reiniciá la computadora.
+
+En Windows, Docker necesita la plataforma de máquina virtual y WSL actualizado. Si Docker Desktop no arranca, abrí PowerShell como administrador y corré, en este orden:
+
+```powershell
+wsl --install
+```
+
+Instala WSL si todavía no está. Si Windows dice que ya está instalado, seguí con el siguiente.
+
+```powershell
+Enable-WindowsOptionalFeature -Online -FeatureName VirtualMachinePlatform
+```
+
+Activa la plataforma de máquina virtual. Sin eso, WSL 2 y Docker no pueden correr. Cuando pregunte si querés reiniciar, respondé que sí. Tiene que reiniciar la computadora.
+
+```powershell
+wsl --update
+```
+
+Actualiza WSL. Docker pide una versión reciente. Este comando se puede repetir cuando Docker avise que WSL está viejo.
+
+```powershell
+wsl --status
+wsl -l -v
+```
+
+`wsl --status` muestra si WSL está listo. `wsl -l -v` lista las distribuciones. Cuando Docker ya arrancó, tiene que aparecer `docker-desktop` en estado `Running` y versión `2`.
+
+Al volver del reinicio, abrí **Docker Desktop** desde el menú Inicio y esperá a que diga que está corriendo. La primera vez puede tardar varios minutos.
+
+#### macOS
+
+1. Abrí el archivo `.dmg`.
+2. Arrastrá Docker a la carpeta Aplicaciones.
+3. Abrí Docker desde Aplicaciones y aceptá el acuerdo.
+4. Esperá a que el ícono de la barra superior muestre que Docker está corriendo.
+
+En Mac no hace falta WSL ni los comandos de Windows de más arriba.
+
+Si el procesador es Apple y Docker pide Rosetta, se instala con:
+
+```bash
+softwareupdate --install-rosetta
+```
+
+#### Linux
+
+1. Bajá el paquete de tu distribución desde la página de Docker Desktop: Ubuntu, Debian o Fedora.
+2. Instalalo con el instalador de paquetes de tu sistema.
+3. Abrí Docker Desktop y esperá a que esté corriendo.
+
+Linux necesita virtualización KVM activada. En una computadora con escritorio, Docker Desktop es el camino de este proyecto. Si ya tenés Docker Engine, alcanza con que estos dos comandos muestren una versión:
+
+```bash
+docker --version
+docker compose version
+```
+
+### 3. Comprobar que Docker responde
+
+Abrí una terminal nueva y corré:
+
+```bash
+docker --version
+docker compose version
+```
+
+Los dos tienen que mostrar un número. Si la terminal dice que no reconoce `docker`, Docker Desktop no está abierto, o la terminal se abrió antes de instalarlo. Cerrala, abrí otra y repetí.
+
+### 4. Preparar la carpeta `api`
+
+Parate en `api`:
+
+```bash
+cd api
+```
+
+Si todavía no tenés `.env`, copiá la plantilla.
+
+En Windows:
+
+```powershell
+copy .env.example .env
+```
+
+En macOS y Linux:
+
+```bash
+cp .env.example .env
+```
+
+Abrí `.env` y dejá una clave propia en `POSTGRES_PASSWORD`. Esa clave queda solo en tu computadora. El `.env` no se sube a GitHub.
+
+Creá el entorno de Python de tu máquina.
+
+En Windows:
+
+```powershell
+python -m venv .venv
+.venv\Scripts\activate
+```
+
+En macOS y Linux:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+Instalá las librerías:
+
+```bash
+pip install -r requirements.txt
+```
+
+### 5. Encender el proyecto
+
+Con Docker Desktop abierto, y parado en `api`:
+
+```bash
+docker compose up --build -d
+```
+
+Qué hace cada parte:
+
+- `docker compose` lee `docker-compose.yml` y enciende la aplicación y la base juntas.
+- `up` crea los contenedores, si todavía no existen, y los arranca.
+- `--build` arma otra vez la imagen de la aplicación. La primera vez descarga Python e instala `requirements.txt`.
+- `-d` deja los contenedores corriendo y te devuelve la terminal.
+
+La primera vez tarda. Al terminar, mirá el estado:
+
+```bash
+docker compose ps
+```
+
+Tienen que aparecer dos contenedores:
+
+- `api-app-1` en ejecución, con el puerto `8000`
+- `api-db-1` en ejecución y `healthy`, con el puerto `5432`
+
+`healthy` quiere decir que la base ya acepta conexiones.
+
+### 6. Comprobar que responde
+
+La API se abre en el navegador:
+
+```text
+http://localhost:8000/api/docs
+```
+
+Ahí está Swagger. La ruta de prueba es `GET /api/health` y tiene que devolver `{"estado": "ok"}`.
+
+El puerto `5432` es la base. El navegador no muestra una página ahí. Para ver la base, entrá con este comando, parado en `api`:
+
+```bash
+docker compose exec db psql -U travelcoop -d travelcoop
+```
+
+El prompt pasa a `travelcoop=#`. Ahí:
+
+```text
+\conninfo
+\dt
+\q
+```
+
+- `\conninfo` muestra a qué base estás conectado.
+- `\dt` lista las tablas. Si todavía no hay tablas, la base está vacía y eso es lo esperado al principio.
+- `\q` sale de la base y vuelve a la terminal.
+
+Desde tu computadora, la base está en `localhost` y el puerto `5432`. Adentro de Docker, la aplicación llega a la base por el nombre `db`. `localhost` adentro del contenedor es el propio contenedor.
+
+### Comandos de todos los días
+
+| Comando | Para qué sirve |
+| --- | --- |
+| `docker compose up --build -d` | Enciende el proyecto y reconstruye la imagen si cambió el `Dockerfile` o `requirements.txt` |
+| `docker compose up -d` | Enciende el proyecto sin reconstruir. Sirve cuando solo cambió el código |
+| `docker compose ps` | Muestra si la aplicación y la base están corriendo |
+| `docker compose logs app` | Muestra lo que imprimió la aplicación |
+| `docker compose logs db` | Muestra lo que imprimió la base |
+| `docker compose down` | Apaga los contenedores. Los datos de la base quedan guardados |
+| `docker compose down -v` | Apaga los contenedores y borra también los datos de la base |
+| `docker compose exec db psql -U travelcoop -d travelcoop` | Entra a la base para mirarla |
+
+Si editás un archivo de Python, el contenedor ve el cambio porque la carpeta `api` está compartida con el contenedor. Si el programa ya estaba corriendo, reiniciá la aplicación para que tome el cambio:
+
+```bash
+docker compose restart app
+```
+
+Si cambiaste `requirements.txt` o el `Dockerfile`, volvé a encender con `--build`.
+
 ## Cómo funciona
 
 Quien organiza un viaje carga estos datos:
@@ -61,6 +571,8 @@ Hay dos roles:
 - **Participante.** Busca un viaje y pide un lugar.
 
 ## Cómo trabajamos con Git
+
+Estos comandos se escriben en la raíz de `TravelCoop`, no adentro de `api/`. Desde ahí Git ve las dos partes del proyecto.
 
 `main` queda para producción. Nadie programa directo ahí.
 
@@ -275,3 +787,4 @@ No mezcles tu rama directo en `main`. `main` solo se actualiza desde `dev`, cuan
 - Si `dev` avanzó mientras vos seguías en tu rama, no crees otra. Traé `dev` a la rama que ya tenés.
 - Una rama por tarea.
 - Si `git status` muestra archivos que no reconocés, preguntá antes de subirlos.
+- No subas `.env`, `.venv` ni, cuando exista el frontend, `node_modules`. El `.gitignore` de la raíz ya los deja afuera.
