@@ -56,3 +56,19 @@ idna==3.20
 
 # Deja preparadas las mediciones del servidor. Hoy no se usan.
 opentelemetry-api==1.45.2
+
+# Convierte las contraseñas en un hash seguro antes de guardarlas.
+bcrypt==5.1.0
+
+# Crea y lee los tokens JWT con los que el usuario entra a las rutas protegidas.
+PyJWT==2.15.1
+
+# Limita los intentos por minuto en login y registro.
+slowapi==0.1.10
+
+# Lee las variables del .env (como la clave del JWT) de forma ordenada.
+pydantic-settings==2.16.4
+
+
+# Revisa que un email tenga forma de email válido (lo usa EmailStr de Pydantic).
+email-validator==2.4.0
