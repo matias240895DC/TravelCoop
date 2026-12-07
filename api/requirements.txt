@@ -18,6 +18,10 @@ sqlalchemy==2.1.10
 # Aplica los cambios de la base, en orden, en la máquina de cada uno.
 alembic==1.20.1
 
+# Conector entre Python/SQLAlchemy y PostgreSQL.
+psycopg==3.3.9
+psycopg-binary==3.3.9
+
 # Estas las usa FastAPI por dentro. Van fijadas para que a todos les quede igual.
 
 # Motor sobre el que está construida FastAPI.
