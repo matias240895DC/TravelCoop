@@ -1,4 +1,3 @@
-
 from fastapi import APIRouter
 
 from routers import router_admin, router_health
