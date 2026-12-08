@@ -1,9 +1,10 @@
 from fastapi import APIRouter
 
-from routers import router_admin, router_health, router_solicitudes
+from routers import router_admin, router_auth, router_health, router_solicitudes
 
 router = APIRouter()
 
 router.include_router(router_health.router)
 router.include_router(router_admin.router)
 router.include_router(router_solicitudes.router)
+router.include_router(router_auth.router)
