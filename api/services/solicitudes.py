@@ -76,7 +76,7 @@ def crear_solicitud(
 
     if _es_organizador_del_viaje(db, viaje, usuario.id):
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
+            status_code=status.HTTP_409_CONFLICT,
             detail="El organizador no puede solicitar un lugar en su propio viaje",
         )
 
@@ -88,13 +88,13 @@ def crear_solicitud(
     )
     if existente:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
+            status_code=status.HTTP_409_CONFLICT,
             detail="Ya tenés una solicitud o participación registrada en este viaje",
         )
 
     if _cupos_disponibles(db, viaje) <= 0:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
+            status_code=status.HTTP_409_CONFLICT,
             detail="No hay lugares disponibles en este viaje",
         )
 
@@ -120,7 +120,7 @@ def resolver_solicitud(
     if not usuario.active:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Usuario bloqueado",
+            detail="Acceso denegado",
         )
 
     if nuevo_estado not in ("aceptada", "rechazada"):
@@ -153,7 +153,7 @@ def resolver_solicitud(
     if not (es_org or es_adm):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Solo el organizador del viaje o un administrador puede resolver solicitudes",
+            detail="Acceso denegado",
         )
 
     if solicitud.estado_reserva == nuevo_estado:
@@ -161,7 +161,7 @@ def resolver_solicitud(
 
     if nuevo_estado == "aceptada" and _cupos_disponibles(db, viaje) <= 0:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
+            status_code=status.HTTP_409_CONFLICT,
             detail="No quedan cupos disponibles en este viaje",
         )
 
