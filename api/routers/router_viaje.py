@@ -1,0 +1,43 @@
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, status
+from sqlalchemy.orm import Session
+
+from config.bd.database import get_db
+from controllers import viaje as viaje_controller
+from schemas.viaje import CrearViaje, UpdateViaje, ViajeResponse
+
+router = APIRouter(prefix="/viajes", tags=["Viajes"])
+
+
+@router.post(
+    "/",
+    response_model=ViajeResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def crear_viaje(
+    viaje_data: CrearViaje,
+    db: Annotated[Session, Depends(get_db)],
+) -> ViajeResponse:
+    return viaje_controller.crear_viaje(db=db, viaje_data=viaje_data)
+
+
+@router.patch("/{viaje_id}", response_model=ViajeResponse)
+def actualizar_viaje(
+    viaje_id: int,
+    viaje_data: UpdateViaje,
+    db: Annotated[Session, Depends(get_db)],
+) -> ViajeResponse:
+    return viaje_controller.actualizar_viaje(
+        db=db,
+        viaje_id=viaje_id,
+        viaje_data=viaje_data,
+    )
+
+
+@router.delete("/{viaje_id}", response_model=ViajeResponse)
+def eliminar_viaje(
+    viaje_id: int,
+    db: Annotated[Session, Depends(get_db)],
+) -> ViajeResponse:
+    return viaje_controller.eliminar_viaje(db=db, viaje_id=viaje_id)
