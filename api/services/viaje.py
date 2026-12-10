@@ -1,9 +1,10 @@
 from datetime import datetime
 
 from fastapi import HTTPException, status
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from config.bd.models import Localidad, Usuario, Vehiculo, Viaje
+from config.bd.models import Localidad, PasajeroViaje, Usuario, Vehiculo, Viaje
 from schemas.viaje import CrearViaje, UpdateViaje
 
 
@@ -116,3 +117,22 @@ def actualizar_viaje(
     db.commit()
     db.refresh(viaje)
     return viaje
+
+
+def calcular_lugares_libres(db: Session, viaje: Viaje) -> int:
+    """Lugares del vehículo menos los pasajeros con reserva aceptada."""
+    vehiculo = db.get(Vehiculo, viaje.id_vehiculo)
+    if vehiculo is None:
+        return 0
+
+    ocupados = (
+        db.scalar(
+            select(func.count(PasajeroViaje.id)).where(
+                PasajeroViaje.id_viaje == viaje.id,
+                PasajeroViaje.rol_participacion == "pasajero",
+                PasajeroViaje.estado_reserva == "aceptada",
+            )
+        )
+        or 0
+    )
+    return max(vehiculo.lugares - ocupados, 0)

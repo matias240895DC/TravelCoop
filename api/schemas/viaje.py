@@ -50,3 +50,4 @@ class ViajeResponse(BaseModel):
     id_vehiculo: int
     id_localidad_origen: int
     id_localidad_destino: int
+    lugares_libres: int = 0
