@@ -1,11 +1,14 @@
 from sqlalchemy.orm import Session
 
+from config.bd.models import Usuario
 from schemas.viaje import CrearViaje, UpdateViaje, ViajeResponse
 from services import viaje as viaje_service
 
 
-def crear_viaje(db: Session, viaje_data: CrearViaje) -> ViajeResponse:
-    viaje = viaje_service.crear_viaje(db=db, viaje_data=viaje_data)
+def crear_viaje(
+    db: Session, viaje_data: CrearViaje, usuario: Usuario
+) -> ViajeResponse:
+    viaje = viaje_service.crear_viaje(db=db, viaje_data=viaje_data, usuario=usuario)
     return ViajeResponse.model_validate(viaje)
 
 
