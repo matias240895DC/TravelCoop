@@ -1,7 +1,6 @@
 from datetime import datetime
 
 from fastapi import HTTPException, status
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from config.bd.models import Localidad, Usuario, Vehiculo, Viaje
@@ -13,19 +12,19 @@ def crear_viaje(db: Session, viaje_data: CrearViaje, usuario: Usuario) -> Viaje:
     if vehiculo is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="El vehículo no existe.",
+            detail=f"El vehículo {viaje_data.id_vehiculo} no existe.",
         )
     if vehiculo.id_usuario != usuario.id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Solo podés publicar viajes con tus propios vehículos.",
+            detail="El vehículo no te pertenece.",
         )
 
     fecha_salida = viaje_data.fecha_salida.replace(tzinfo=None)
     if fecha_salida <= datetime.now():
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="La fecha de salida tiene que ser futura.",
+            detail="La fecha de salida debe ser futura.",
         )
 
     if viaje_data.id_localidad_origen == viaje_data.id_localidad_destino:
@@ -34,7 +33,11 @@ def crear_viaje(db: Session, viaje_data: CrearViaje, usuario: Usuario) -> Viaje:
             detail="La localidad de origen y destino no pueden ser la misma.",
         )
 
-    for id_localidad in (viaje_data.id_localidad_origen, viaje_data.id_localidad_destino):
+    ids_localidades = (
+        viaje_data.id_localidad_origen,
+        viaje_data.id_localidad_destino,
+    )
+    for id_localidad in ids_localidades:
         if db.get(Localidad, id_localidad) is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -49,17 +52,40 @@ def crear_viaje(db: Session, viaje_data: CrearViaje, usuario: Usuario) -> Viaje:
     db.refresh(nuevo_viaje)
     return nuevo_viaje
 
-def eliminar_viaje(db: Session, viaje_id: int) -> Viaje:
-    result = db.execute(select(Viaje).where(Viaje.id == viaje_id))
-    viaje = result.scalar_one_or_none()
-    if not viaje:
+
+def _obtener_viaje_del_organizador(
+    db: Session, viaje_id: int, usuario: Usuario
+) -> Viaje:
+    """Devuelve el viaje si existe y el usuario es su organizador."""
+    viaje = db.get(Viaje, viaje_id)
+    if viaje is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"El viaje con ID {viaje_id} no existe.",
         )
 
-    db.delete(viaje)
+    vehiculo = db.get(Vehiculo, viaje.id_vehiculo)
+    if vehiculo is None or vehiculo.id_usuario != usuario.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Solo el organizador puede modificar este viaje.",
+        )
+    return viaje
+
+
+def cancelar_viaje(db: Session, viaje_id: int, usuario: Usuario) -> Viaje:
+    """Cancela el viaje (active = False). No lo borra de la base."""
+    viaje = _obtener_viaje_del_organizador(db, viaje_id, usuario)
+
+    if not viaje.active:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="El viaje ya está cancelado.",
+        )
+
+    viaje.active = False
     db.commit()
+    db.refresh(viaje)
     return viaje
 
 
@@ -67,13 +93,13 @@ def actualizar_viaje(
     db: Session,
     viaje_id: int,
     viaje_data: UpdateViaje,
+    usuario: Usuario,
 ) -> Viaje:
-    result = db.execute(select(Viaje).where(Viaje.id == viaje_id))
-    viaje = result.scalar_one_or_none()
-    if not viaje:
+    viaje = _obtener_viaje_del_organizador(db, viaje_id, usuario)
+    if not viaje.active:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"El viaje con ID {viaje_id} no existe.",
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No se puede editar un viaje cancelado.",
         )
     datos_actualizados = viaje_data.model_dump(exclude_unset=True)
     origen = datos_actualizados.get("id_localidad_origen", viaje.id_localidad_origen)

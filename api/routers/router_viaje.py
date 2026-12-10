@@ -32,17 +32,22 @@ def actualizar_viaje(
     viaje_id: int,
     viaje_data: UpdateViaje,
     db: Annotated[Session, Depends(get_db)],
+    usuario_actual: Annotated[Usuario, Depends(get_current_user)],
 ) -> ViajeResponse:
     return viaje_controller.actualizar_viaje(
         db=db,
         viaje_id=viaje_id,
         viaje_data=viaje_data,
+        usuario=usuario_actual,
     )
 
 
-@router.delete("/{viaje_id}", response_model=ViajeResponse)
-def eliminar_viaje(
+@router.post("/{viaje_id}/cancelar", response_model=ViajeResponse)
+def cancelar_viaje(
     viaje_id: int,
     db: Annotated[Session, Depends(get_db)],
+    usuario_actual: Annotated[Usuario, Depends(get_current_user)],
 ) -> ViajeResponse:
-    return viaje_controller.eliminar_viaje(db=db, viaje_id=viaje_id)
+    return viaje_controller.cancelar_viaje(
+        db=db, viaje_id=viaje_id, usuario=usuario_actual
+    )

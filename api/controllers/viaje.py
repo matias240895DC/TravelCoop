@@ -16,15 +16,17 @@ def actualizar_viaje(
     db: Session,
     viaje_id: int,
     viaje_data: UpdateViaje,
+    usuario: Usuario,
 ) -> ViajeResponse:
     viaje = viaje_service.actualizar_viaje(
         db=db,
         viaje_id=viaje_id,
         viaje_data=viaje_data,
+        usuario=usuario,
     )
     return ViajeResponse.model_validate(viaje)
 
 
-def eliminar_viaje(db: Session, viaje_id: int) -> ViajeResponse:
-    viaje = viaje_service.eliminar_viaje(db=db, viaje_id=viaje_id)
+def cancelar_viaje(db: Session, viaje_id: int, usuario: Usuario) -> ViajeResponse:
+    viaje = viaje_service.cancelar_viaje(db=db, viaje_id=viaje_id, usuario=usuario)
     return ViajeResponse.model_validate(viaje)
