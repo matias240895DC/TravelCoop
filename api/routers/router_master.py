@@ -4,7 +4,9 @@ from routers import (
     router_admin,
     router_auth,
     router_health,
+    router_rol,
     router_solicitudes,
+    router_usuario,
     router_viaje,
 )
 
@@ -15,3 +17,5 @@ router.include_router(router_admin.router)
 router.include_router(router_solicitudes.router)
 router.include_router(router_auth.router)
 router.include_router(router_viaje.router)
+router.include_router(router_usuario.router)
+router.include_router(router_rol.router)
