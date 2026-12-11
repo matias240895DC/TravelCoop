@@ -1,0 +1,91 @@
+from decimal import Decimal
+from typing import Any
+from urllib.error import URLError
+
+from fastapi import HTTPException, status
+from sqlalchemy import func, insert, select
+from sqlalchemy.orm import Session
+
+from config.bd.models import Localidad
+from config.helpers import georef
+from config.helpers.paginado import paginar
+from schemas.localidad import ImportacionLocalidades
+
+PAIS = "Argentina"
+
+# PostgreSQL acepta hasta 65535 valores por consulta; cada localidad usa 7.
+TAMANIO_TANDA = 1000
+
+
+def _coordenada(valor: float | None) -> Decimal | None:
+    if valor is None:
+        return None
+    return Decimal(str(round(valor, 6)))
+
+
+def _a_fila(dato: dict[str, Any]) -> dict[str, Any]:
+    centroide = dato.get("centroide") or {}
+    localidad_censal = dato.get("localidad_censal") or {}
+    provincia = dato.get("provincia") or {}
+    return {
+        "id_georef": dato["id"],
+        "nombre": dato["nombre"],
+        "ciudad": localidad_censal.get("nombre") or dato["nombre"],
+        "provincia": provincia.get("nombre"),
+        "pais": PAIS,
+        "latitud": _coordenada(centroide.get("lat")),
+        "longitud": _coordenada(centroide.get("lon")),
+    }
+
+
+def importar_localidades(db: Session) -> ImportacionLocalidades:
+    """Trae las localidades de la API Georef y las guarda. Solo se puede hacer una vez."""
+    ya_importadas = db.scalar(
+        select(func.count(Localidad.id)).where(Localidad.id_georef.is_not(None))
+    )
+    if ya_importadas:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Las localidades ya están cargadas ({ya_importadas} registros).",
+        )
+
+    try:
+        datos = georef.obtener_localidades()
+    except (URLError, TimeoutError, ValueError, KeyError) as error:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="No se pudo obtener las localidades de la API del gobierno",
+        ) from error
+
+    filas = list({fila["id_georef"]: fila for fila in map(_a_fila, datos)}.values())
+
+    for i in range(0, len(filas), TAMANIO_TANDA):
+        db.execute(insert(Localidad).values(filas[i : i + TAMANIO_TANDA]))
+    db.commit()
+
+    return ImportacionLocalidades(importadas=len(filas))
+
+
+def listar_localidades(
+    db: Session,
+    nombre: str | None,
+    provincia: str | None,
+    limit: int,
+    offset: int,
+) -> dict[str, Any]:
+    consulta = select(Localidad).order_by(Localidad.provincia, Localidad.nombre)
+    if nombre:
+        consulta = consulta.where(Localidad.nombre.ilike(f"%{nombre}%"))
+    if provincia:
+        consulta = consulta.where(Localidad.provincia.ilike(f"%{provincia}%"))
+    return paginar(db, consulta, limit=limit, offset=offset)
+
+
+def obtener_localidad(db: Session, id_localidad: int) -> Localidad:
+    localidad = db.get(Localidad, id_localidad)
+    if not localidad:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"La localidad con ID {id_localidad} no existe.",
+        )
+    return localidad
