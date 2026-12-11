@@ -1,8 +1,30 @@
 # Este archivo le dice a Docker qué programas encender y cómo se conectan.
 # Compose lee el .env de esta misma carpeta y reemplaza lo que está escrito como ${NOMBRE}.
 
-# Lista de programas. Acá hay dos: la aplicación y la base de datos.
+# Lista de programas. Acá hay tres: las migraciones, la aplicación y la base de datos.
 services:
+
+  # Aplica las migraciones de Alembic y se apaga. Crea o actualiza las tablas de la base.
+  migraciones:
+
+    # Usa la misma imagen que la aplicación: tiene Alembic y el código de las migraciones.
+    build: .
+
+    # Corre esto en vez del CMD del Dockerfile. "head" es la última migración que existe.
+    command: ["alembic", "upgrade", "head"]
+
+    # Necesita las mismas variables que la aplicación para conectarse a la base.
+    env_file:
+      - .env
+
+    # No puede migrar hasta que la base acepte conexiones.
+    depends_on:
+      db:
+        condition: service_healthy
+
+    # Ve las migraciones nuevas de alembic/versions sin reconstruir la imagen.
+    volumes:
+      - .:/app
 
   # La aplicación de TravelCoop. Se construye con el Dockerfile de esta carpeta.
   app:
@@ -20,11 +42,14 @@ services:
     ports:
       - "${APP_PORT}:8000"
 
-    # La aplicación no arranca hasta que la base cumpla la condición de abajo.
+    # La aplicación no arranca hasta que se cumplan las condiciones de abajo.
     depends_on:
       db:
         # Espera a que el control de salud de db haya pasado, no solo a que el contenedor exista.
         condition: service_healthy
+      migraciones:
+        # Espera a que las migraciones terminen sin error. Si fallan, la aplicación no arranca.
+        condition: service_completed_successfully
 
     # Carpeta de tu proyecto : carpeta /app de adentro del contenedor.
     # Si editás un archivo en tu máquina, el contenedor ve ese cambio sin reconstruir la imagen.
