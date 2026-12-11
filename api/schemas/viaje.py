@@ -5,18 +5,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class CrearViaje(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int = Field(..., gt=0, description="ID del viaje, debe ser mayor a 0")
-    fecha_salida: datetime = Field(..., description="Fecha de salida del viaje")
-    fecha_creacion: datetime = Field(
-        default_factory=datetime.now, description="Fecha de creación del viaje"
-    )
+    fecha_salida: datetime = Field(..., description="Fecha y hora de salida del viaje")
     descripcion: str | None = Field(
         None, max_length=200, description="Descripción del viaje"
-    )
-    active: bool = Field(
-        default=True, description="Indica si el viaje está activo o no"
     )
     costo_por_persona: Decimal = Field(
         ...,
@@ -25,19 +16,9 @@ class CrearViaje(BaseModel):
         decimal_places=2,
         description="Costo por persona del viaje",
     )
-    id_vehiculo: int = Field(
-        ..., gt=0, description="ID del vehículo asociado al viaje, debe ser mayor a 0"
-    )
-    id_localidad_origen: int = Field(
-        ...,
-        gt=0,
-        description="ID de la localidad de origen del viaje, debe ser mayor a 0",
-    )
-    id_localidad_destino: int = Field(
-        ...,
-        gt=0,
-        description="ID de la localidad de destino del viaje, debe ser mayor a 0",
-    )
+    id_vehiculo: int = Field(..., gt=0, description="ID de tu vehículo")
+    id_localidad_origen: int = Field(..., gt=0, description="ID de la localidad de origen")
+    id_localidad_destino: int = Field(..., gt=0, description="ID de la localidad de destino")
 
 
 class UpdateViaje(BaseModel):
@@ -69,3 +50,11 @@ class ViajeResponse(BaseModel):
     id_vehiculo: int
     id_localidad_origen: int
     id_localidad_destino: int
+    lugares_libres: int = 0
+
+
+class ViajeDetalleResponse(ViajeResponse):
+    origen: str
+    destino: str
+    vehiculo: str
+    organizador: str
