@@ -20,7 +20,14 @@ class Localidad(Base):
     __tablename__ = "localidad"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    # Código de la localidad en la API Georef del gobierno. Evita duplicados al reimportar.
+    id_georef: Mapped[str | None] = mapped_column(String(20), unique=True)
     nombre: Mapped[str] = mapped_column(String(150))
+    ciudad: Mapped[str | None] = mapped_column(String(150))
+    provincia: Mapped[str | None] = mapped_column(String(100))
+    pais: Mapped[str] = mapped_column(
+        String(100), default="Argentina", server_default="Argentina"
+    )
     latitud: Mapped[Decimal | None] = mapped_column(Numeric(9, 6))
     longitud: Mapped[Decimal | None] = mapped_column(Numeric(9, 6))
 
