@@ -183,3 +183,29 @@ def listar_viajes(
         )
 
     return paginar(db, consulta, limit=limit, offset=offset)
+
+
+def obtener_detalle_viaje(db: Session, viaje_id: int) -> dict[str, Any]:
+    """Busca un viaje con los nombres de sus localidades, vehículo y organizador."""
+    viaje = db.get(Viaje, viaje_id)
+    if viaje is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"El viaje con ID {viaje_id} no existe.",
+        )
+
+    origen = db.get(Localidad, viaje.id_localidad_origen)
+    destino = db.get(Localidad, viaje.id_localidad_destino)
+    vehiculo = db.get(Vehiculo, viaje.id_vehiculo)
+    organizador = db.get(Usuario, vehiculo.id_usuario) if vehiculo else None
+
+    return {
+        "viaje": viaje,
+        "origen": origen.nombre if origen else "",
+        "destino": destino.nombre if destino else "",
+        "vehiculo": f"{vehiculo.marca} {vehiculo.modelo}" if vehiculo else "",
+        "organizador": (
+            f"{organizador.nombre} {organizador.apellido}" if organizador else ""
+        ),
+        "lugares_libres": calcular_lugares_libres(db, viaje),
+    }

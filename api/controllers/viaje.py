@@ -4,7 +4,12 @@ from sqlalchemy.orm import Session
 
 from config.bd.models import Usuario
 from schemas.paginado import Paginado
-from schemas.viaje import CrearViaje, UpdateViaje, ViajeResponse
+from schemas.viaje import (
+    CrearViaje,
+    UpdateViaje,
+    ViajeDetalleResponse,
+    ViajeResponse,
+)
 from services import viaje as viaje_service
 
 
@@ -62,4 +67,19 @@ def listar_viajes(
         total=resultado["total"],
         limit=resultado["limit"],
         offset=resultado["offset"],
+    )
+
+
+def obtener_detalle_viaje(db: Session, viaje_id: int) -> ViajeDetalleResponse:
+    datos = viaje_service.obtener_detalle_viaje(db=db, viaje_id=viaje_id)
+    base = ViajeResponse.model_validate(datos["viaje"]).model_dump(
+        exclude={"lugares_libres"}
+    )
+    return ViajeDetalleResponse(
+        **base,
+        origen=datos["origen"],
+        destino=datos["destino"],
+        vehiculo=datos["vehiculo"],
+        organizador=datos["organizador"],
+        lugares_libres=datos["lugares_libres"],
     )
