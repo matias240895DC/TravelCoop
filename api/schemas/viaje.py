@@ -51,3 +51,10 @@ class ViajeResponse(BaseModel):
     id_localidad_origen: int
     id_localidad_destino: int
     lugares_libres: int = 0
+
+
+class ViajeDetalleResponse(ViajeResponse):
+    origen: str
+    destino: str
+    vehiculo: str
+    organizador: str
