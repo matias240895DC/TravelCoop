@@ -69,6 +69,7 @@ class Vehiculo(Base):
     __tablename__ = "vehiculo"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    patente: Mapped[str] = mapped_column(String(20), unique=True)
     marca: Mapped[str] = mapped_column(String(100))
     modelo: Mapped[str] = mapped_column(String(100))
     lugares: Mapped[int] = mapped_column(Integer)
@@ -80,7 +81,9 @@ class Viaje(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     fecha_salida: Mapped[datetime] = mapped_column(DateTime)
-    fecha_creacion: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    fecha_creacion: Mapped[datetime] = mapped_column(
+        DateTime, server_default=func.now()
+    )
     descripcion: Mapped[str | None] = mapped_column(Text)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     costo_por_persona: Mapped[Decimal] = mapped_column(Numeric(10, 2))
