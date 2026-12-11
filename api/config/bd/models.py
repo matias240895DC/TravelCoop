@@ -11,7 +11,7 @@ from sqlalchemy import (
     Text,
     func,
 )
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from config.bd.database import Base
 
@@ -47,6 +47,8 @@ class Usuario(Base):
     email: Mapped[str] = mapped_column(String(255), unique=True)
     id_localidad: Mapped[int | None] = mapped_column(ForeignKey("localidad.id"))
 
+    vehiculos: Mapped[list["Vehiculo"]] = relationship(back_populates="usuario")
+
 
 class Rol(Base):
     __tablename__ = "rol"
@@ -75,6 +77,9 @@ class Vehiculo(Base):
     lugares: Mapped[int] = mapped_column(Integer)
     id_usuario: Mapped[int] = mapped_column(ForeignKey("usuario.id"))
 
+    usuario: Mapped["Usuario"] = relationship(back_populates="vehiculos")
+    viajes: Mapped[list["Viaje"]] = relationship(back_populates="vehiculo")
+
 
 class Viaje(Base):
     __tablename__ = "viaje"
@@ -90,6 +95,8 @@ class Viaje(Base):
     id_vehiculo: Mapped[int] = mapped_column(ForeignKey("vehiculo.id"))
     id_localidad_origen: Mapped[int] = mapped_column(ForeignKey("localidad.id"))
     id_localidad_destino: Mapped[int] = mapped_column(ForeignKey("localidad.id"))
+
+    vehiculo: Mapped["Vehiculo"] = relationship(back_populates="viajes")
 
 
 class ViajeLocalidad(Base):
