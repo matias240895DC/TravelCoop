@@ -51,10 +51,6 @@ def get_current_user(
         )
 
     return usuario
-    raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail="La autenticación todavía no está conectada",
-    )
 
 
 def require_admin(
