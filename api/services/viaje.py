@@ -1,10 +1,12 @@
-from datetime import datetime
+from datetime import date, datetime, timedelta
+from typing import Any
 
 from fastapi import HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from config.bd.models import Localidad, PasajeroViaje, Usuario, Vehiculo, Viaje
+from config.helpers.paginado import paginar
 from schemas.viaje import CrearViaje, UpdateViaje
 
 
@@ -136,3 +138,48 @@ def calcular_lugares_libres(db: Session, viaje: Viaje) -> int:
         or 0
     )
     return max(vehiculo.lugares - ocupados, 0)
+
+
+def listar_viajes(
+    db: Session,
+    id_localidad_origen: int | None,
+    id_localidad_destino: int | None,
+    fecha: date | None,
+    limit: int,
+    offset: int,
+) -> dict[str, Any]:
+    """Viajes activos, futuros y con lugares libres, con filtros opcionales."""
+    ocupados = (
+        select(func.count(PasajeroViaje.id))
+        .where(
+            PasajeroViaje.id_viaje == Viaje.id,
+            PasajeroViaje.rol_participacion == "pasajero",
+            PasajeroViaje.estado_reserva == "aceptada",
+        )
+        .correlate(Viaje)
+        .scalar_subquery()
+    )
+
+    consulta = (
+        select(Viaje)
+        .join(Vehiculo, Vehiculo.id == Viaje.id_vehiculo)
+        .where(
+            Viaje.active.is_(True),
+            Viaje.fecha_salida > datetime.now(),
+            Vehiculo.lugares - ocupados > 0,
+        )
+        .order_by(Viaje.fecha_salida)
+    )
+
+    if id_localidad_origen is not None:
+        consulta = consulta.where(Viaje.id_localidad_origen == id_localidad_origen)
+    if id_localidad_destino is not None:
+        consulta = consulta.where(Viaje.id_localidad_destino == id_localidad_destino)
+    if fecha is not None:
+        desde = datetime.combine(fecha, datetime.min.time())
+        consulta = consulta.where(
+            Viaje.fecha_salida >= desde,
+            Viaje.fecha_salida < desde + timedelta(days=1),
+        )
+
+    return paginar(db, consulta, limit=limit, offset=offset)
