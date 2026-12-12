@@ -116,7 +116,7 @@ def resolver_solicitud(
     nuevo_estado: str,
     usuario: Usuario,
 ) -> SolicitudResponse:
-    """Acepta o rechaza una solicitud. Permite actuar al organizador del viaje o a un admin."""
+    """Acepta o rechaza una solicitud. Solo puede hacerlo el organizador del viaje."""
     if not usuario.active:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -148,12 +148,10 @@ def resolver_solicitud(
             detail="Viaje no encontrado",
         )
 
-    es_org = _es_organizador_del_viaje(db, viaje, usuario.id)
-    es_adm = _usuario_es_admin(db, usuario.id)
-    if not (es_org or es_adm):
+    if not _es_organizador_del_viaje(db, viaje, usuario.id):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Acceso denegado",
+            detail="Solo el organizador del viaje puede aprobar o rechazar solicitudes",
         )
 
     if solicitud.estado_reserva == nuevo_estado:

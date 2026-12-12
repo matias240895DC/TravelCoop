@@ -1,4 +1,3 @@
-
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
@@ -11,6 +10,7 @@ from controllers import admin as admin_controller
 from schemas.admin import UsuarioAdmin
 from schemas.paginado import Paginado
 from schemas.solicitudes import SolicitudResponse
+from schemas.viaje import ViajeResponse
 
 # Todas las rutas de este archivo pasan primero por require_admin.
 router = APIRouter(
@@ -48,6 +48,28 @@ def listar_solicitudes(
         db=db,
         estado=estado,
         id_viaje=id_viaje,
+        limit=limit,
+        offset=offset,
+    )
+
+
+@router.get(
+    "/viajes",
+    summary="Listar todos los viajes",
+    response_model=Paginado[ViajeResponse],
+)
+def listar_viajes(
+    db: Annotated[Session, Depends(get_db)],
+    active: Annotated[
+        bool | None,
+        Query(description="Filtra por viajes activos o cancelados"),
+    ] = None,
+    limit: int = LIMITE_POR_DEFECTO,
+    offset: int = 0,
+) -> Paginado[ViajeResponse]:
+    return admin_controller.listar_viajes(
+        db=db,
+        active=active,
         limit=limit,
         offset=offset,
     )

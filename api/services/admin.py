@@ -1,10 +1,9 @@
-
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from config.bd.models import IntegraRol, PasajeroViaje, Rol, Usuario
+from config.bd.models import IntegraRol, PasajeroViaje, Rol, Usuario, Viaje
 from config.helpers.paginado import paginar
 
 # Nombre del rol de administrador, tal como figura en la tabla "rol".
@@ -51,5 +50,19 @@ def listar_solicitudes(
         consulta = consulta.where(PasajeroViaje.estado_reserva == estado)
     if id_viaje:
         consulta = consulta.where(PasajeroViaje.id_viaje == id_viaje)
+
+    return paginar(db, consulta, limit, offset)
+
+
+def listar_viajes(
+    db: Session,
+    active: bool | None,
+    limit: int,
+    offset: int,
+) -> dict[str, Any]:
+    """Devuelve todos los viajes (activos y cancelados), paginados (RF-09)."""
+    consulta = select(Viaje).order_by(Viaje.id)
+    if active is not None:
+        consulta = consulta.where(Viaje.active.is_(active))
 
     return paginar(db, consulta, limit, offset)
