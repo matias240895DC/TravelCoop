@@ -9,6 +9,7 @@ from sqlalchemy import (
     Numeric,
     String,
     Text,
+    UniqueConstraint,
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -61,6 +62,7 @@ class Rol(Base):
 
 class IntegraRol(Base):
     __tablename__ = "integra_rol"
+    __table_args__ = (UniqueConstraint("id_usuario", "id_rol"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     id_usuario: Mapped[int] = mapped_column(ForeignKey("usuario.id"))
@@ -111,6 +113,7 @@ class ViajeLocalidad(Base):
 
 class PasajeroViaje(Base):
     __tablename__ = "pasajero_viaje"
+    __table_args__ = (UniqueConstraint("id_usuario", "id_viaje"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     estado_reserva: Mapped[str] = mapped_column(String(30))
@@ -126,6 +129,7 @@ class Calificacion(Base):
     descripcion: Mapped[str | None] = mapped_column(Text)
     puntuacion: Mapped[int] = mapped_column(Integer)
     id_viaje: Mapped[int] = mapped_column(ForeignKey("viaje.id"))
+    id_usuario_calificador: Mapped[int] = mapped_column(ForeignKey("usuario.id"))
     id_usuario_calificado: Mapped[int] = mapped_column(ForeignKey("usuario.id"))
 
 
