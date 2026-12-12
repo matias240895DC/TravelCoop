@@ -37,6 +37,9 @@ services:
     env_file:
       - .env
 
+    environment:
+      - TZ=America/Argentina/Buenos_Aires
+
     # Puerto de tu computadora : puerto de adentro del contenedor.
     # Si APP_PORT vale 8000, abrir localhost:8000 llega al puerto 8000 de la aplicación.
     ports:
@@ -66,6 +69,9 @@ services:
     # POSTGRES_USER, POSTGRES_PASSWORD y POSTGRES_DB.
     env_file:
       - .env
+
+    environment:
+      - TZ=America/Argentina/Buenos_Aires
 
     # Desde tu computadora te conectás a localhost, en el puerto que dice POSTGRES_PORT.
     # Adentro del contenedor PostgreSQL escucha siempre en el 5432.
