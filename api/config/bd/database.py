@@ -1,16 +1,14 @@
-import os
-
 from sqlalchemy import create_engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
-POSTGRES_USER = os.environ.get("POSTGRES_USER", "travelcoop")
-POSTGRES_PASSWORD = os.environ.get("POSTGRES_PASSWORD", "")
-POSTGRES_HOST = os.environ.get("POSTGRES_HOST", "db")
-POSTGRES_DB = os.environ.get("POSTGRES_DB", "travelcoop")
+from config.settings import settings
+
+# Adentro de Docker el servicio "db" escucha siempre en 5432; afuera usa POSTGRES_PORT.
+puerto_bd = 5432 if settings.postgres_host == "db" else settings.postgres_port
 
 DATABASE_URL = (
-    f"postgresql+psycopg://{POSTGRES_USER}:{POSTGRES_PASSWORD}"
-    f"@{POSTGRES_HOST}:5432/{POSTGRES_DB}"
+    f"postgresql+psycopg://{settings.postgres_user}:{settings.postgres_password}"
+    f"@{settings.postgres_host}:{puerto_bd}/{settings.postgres_db}"
 )
 
 
