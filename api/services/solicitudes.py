@@ -1,8 +1,11 @@
+from typing import Any
+
 from fastapi import HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from config.bd.models import IntegraRol, PasajeroViaje, Rol, Usuario, Vehiculo, Viaje
+from config.helpers.paginado import LIMITE_POR_DEFECTO, paginar
 from schemas.solicitudes import SolicitudResponse
 
 
@@ -173,26 +176,46 @@ def resolver_solicitud(
 
 def listar_solicitudes_viaje(
     db: Session,
-    id_viaje: int,
     usuario: Usuario,
-) -> list[SolicitudResponse]:
-    viaje = db.scalar(select(Viaje).where(Viaje.id == id_viaje))
-    if not viaje:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Viaje no encontrado",
-        )
+    id_viaje: int | None = None,
+    estado: str | None = None,
+    limit: int = LIMITE_POR_DEFECTO,
+    offset: int = 0,
+) -> dict[str, Any]:
+    """Lista solicitudes paginadas, con filtro opcional por estado.
 
-    if not (_es_organizador_del_viaje(db, viaje, usuario.id) or _usuario_es_admin(db, usuario.id)):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="No tenés permiso para ver las solicitudes de este viaje",
-        )
+    Con id_viaje: trae las de ese viaje (organizador o admin).
+    Sin id_viaje: trae las de todos los viajes (solo admin).
+    """
+    es_adm = _usuario_es_admin(db, usuario.id)
 
-    solicitudes = db.scalars(
-        select(PasajeroViaje).where(
-            PasajeroViaje.id_viaje == id_viaje,
-            PasajeroViaje.rol_participacion == "pasajero",
-        )
+    consulta = (
+        select(PasajeroViaje)
+        .where(PasajeroViaje.rol_participacion == "pasajero")
+        .order_by(PasajeroViaje.id)
     )
-    return [SolicitudResponse.model_validate(s) for s in solicitudes]
+
+    if id_viaje is None:
+        if not es_adm:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Solo un admin puede ver las solicitudes de todos los viajes",
+            )
+    else:
+        viaje = db.scalar(select(Viaje).where(Viaje.id == id_viaje))
+        if not viaje:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Viaje no encontrado",
+            )
+        if not (es_adm or _es_organizador_del_viaje(db, viaje, usuario.id)):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="No tenés permiso para ver las solicitudes de este viaje",
+            )
+        consulta = consulta.where(PasajeroViaje.id_viaje == id_viaje)
+
+    if estado:
+        consulta = consulta.where(PasajeroViaje.estado_reserva == estado)
+
+    return paginar(db, consulta, limit, offset)

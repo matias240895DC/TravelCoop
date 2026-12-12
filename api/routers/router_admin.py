@@ -1,10 +1,10 @@
-
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from config.bd.database import get_db
+from config.bd.models import Usuario
 from config.helpers.paginado import LIMITE_POR_DEFECTO
 from config.helpers.seguridad import require_admin
 from controllers import admin as admin_controller
@@ -36,6 +36,7 @@ def listar_usuarios(db: Annotated[Session, Depends(get_db)]) -> list[UsuarioAdmi
 )
 def listar_solicitudes(
     db: Annotated[Session, Depends(get_db)],
+    usuario_actual: Annotated[Usuario, Depends(require_admin)],
     estado: Annotated[
         Literal["pendiente", "aceptada", "rechazada"] | None,
         Query(description="Filtra por estado de la solicitud"),
@@ -46,6 +47,7 @@ def listar_solicitudes(
 ) -> Paginado[SolicitudResponse]:
     return admin_controller.listar_solicitudes(
         db=db,
+        usuario=usuario_actual,
         estado=estado,
         id_viaje=id_viaje,
         limit=limit,

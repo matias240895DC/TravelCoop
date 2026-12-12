@@ -1,6 +1,8 @@
 from sqlalchemy.orm import Session
 
 from config.bd.models import Usuario
+from config.helpers.paginado import LIMITE_POR_DEFECTO
+from schemas.paginado import Paginado
 from schemas.solicitudes import SolicitudResponse
 from services import solicitudes as solicitudes_service
 
@@ -31,7 +33,18 @@ def rechazar_solicitud(
 
 def listar_solicitudes_viaje(
     db: Session,
-    id_viaje: int,
     usuario: Usuario,
-) -> list[SolicitudResponse]:
-    return solicitudes_service.listar_solicitudes_viaje(db, id_viaje, usuario)
+    id_viaje: int | None = None,
+    estado: str | None = None,
+    limit: int = LIMITE_POR_DEFECTO,
+    offset: int = 0,
+) -> Paginado[SolicitudResponse]:
+    resultado = solicitudes_service.listar_solicitudes_viaje(
+        db=db,
+        usuario=usuario,
+        id_viaje=id_viaje,
+        estado=estado,
+        limit=limit,
+        offset=offset,
+    )
+    return Paginado[SolicitudResponse].model_validate(resultado)
