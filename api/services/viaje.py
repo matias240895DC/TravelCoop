@@ -245,3 +245,36 @@ def obtener_detalle_viaje(db: Session, viaje_id: int) -> dict[str, Any]:
         ),
         "lugares_libres": calcular_lugares_libres(db, viaje),
     }
+
+    def listar_mis_viajes(
+    db: Session,
+    usuario: Usuario,
+    rol: str,
+    limit: int,
+    offset: int,
+) -> dict[str, Any]:
+    """RF-08: viajes que el usuario organiza o en los que participa.
+
+    - rol "organizador": viajes hechos con un vehículo del usuario.
+    - rol "pasajero": viajes donde el usuario tiene una solicitud aceptada.
+    Incluye viajes pasados y cancelados, para que el usuario vea su historial.
+    """
+    if rol == "organizador":
+        consulta = (
+            select(Viaje)
+            .join(Vehiculo, Vehiculo.id == Viaje.id_vehiculo)
+            .where(Vehiculo.id_usuario == usuario.id)
+        )
+    else:
+        consulta = (
+            select(Viaje)
+            .join(PasajeroViaje, PasajeroViaje.id_viaje == Viaje.id)
+            .where(
+                PasajeroViaje.id_usuario == usuario.id,
+                PasajeroViaje.rol_participacion == "pasajero",
+                PasajeroViaje.estado_reserva == "aceptada",
+            )
+        )
+
+    consulta = consulta.order_by(Viaje.fecha_salida.desc())
+    return paginar(db, consulta, limit=limit, offset=offset)

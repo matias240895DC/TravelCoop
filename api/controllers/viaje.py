@@ -83,3 +83,30 @@ def obtener_detalle_viaje(db: Session, viaje_id: int) -> ViajeDetalleResponse:
         organizador=datos["organizador"],
         lugares_libres=datos["lugares_libres"],
     )
+
+    def listar_mis_viajes(
+    db: Session,
+    usuario: Usuario,
+    rol: str,
+    limit: int,
+    offset: int,
+) -> Paginado[ViajeResponse]:
+    resultado = viaje_service.listar_mis_viajes(
+        db=db,
+        usuario=usuario,
+        rol=rol,
+        limit=limit,
+        offset=offset,
+    )
+    items = [
+        ViajeResponse.model_validate(viaje).model_copy(
+            update={"lugares_libres": viaje_service.calcular_lugares_libres(db, viaje)}
+        )
+        for viaje in resultado["items"]
+    ]
+    return Paginado[ViajeResponse](
+        items=items,
+        total=resultado["total"],
+        limit=resultado["limit"],
+        offset=resultado["offset"],
+    )
