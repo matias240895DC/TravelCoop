@@ -10,14 +10,13 @@ def crear_vehiculo(
     datos: VehiculoCreate,
     usuario: Usuario,
 ) -> VehiculoResponse:
-    return vehiculos_service.crear_vehiculo(db=db, datos=datos, usuario=usuario)
+    vehiculo = vehiculos_service.crear_vehiculo(db=db, datos=datos, usuario=usuario)
+    return VehiculoResponse.model_validate(vehiculo)
 
 
-def listar_vehiculos(
-    db: Session,
-    usuario: Usuario,
-) -> list[VehiculoResponse]:
-    return vehiculos_service.listar_vehiculos(db=db, usuario=usuario)
+def listar_vehiculos(db: Session, usuario: Usuario) -> list[VehiculoResponse]:
+    vehiculos = vehiculos_service.listar_vehiculos(db=db, usuario=usuario)
+    return [VehiculoResponse.model_validate(vehiculo) for vehiculo in vehiculos]
 
 
 def editar_vehiculo(
@@ -26,12 +25,13 @@ def editar_vehiculo(
     datos: VehiculoUpdate,
     usuario: Usuario,
 ) -> VehiculoResponse:
-    return vehiculos_service.editar_vehiculo(
+    vehiculo = vehiculos_service.editar_vehiculo(
         db=db,
         id_vehiculo=id_vehiculo,
         datos=datos,
         usuario=usuario,
     )
+    return VehiculoResponse.model_validate(vehiculo)
 
 
 def eliminar_vehiculo(

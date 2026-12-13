@@ -6,6 +6,7 @@ class VehiculoCreate(BaseModel):
     marca: str = Field(..., min_length=1, max_length=100)
     modelo: str = Field(..., min_length=1, max_length=100)
     lugares: int = Field(..., ge=1, le=50)
+    descripcion: str | None = Field(None, max_length=500)
 
 
 class VehiculoUpdate(BaseModel):
@@ -13,6 +14,7 @@ class VehiculoUpdate(BaseModel):
     marca: str | None = Field(default=None, min_length=1, max_length=100)
     modelo: str | None = Field(default=None, min_length=1, max_length=100)
     lugares: int | None = Field(default=None, ge=1, le=50)
+    descripcion: str | None = Field(default=None, max_length=500)
 
 
 class VehiculoResponse(BaseModel):
@@ -23,4 +25,5 @@ class VehiculoResponse(BaseModel):
     marca: str
     modelo: str
     lugares: int
+    descripcion: str | None
     id_usuario: int
