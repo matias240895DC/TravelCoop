@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import HTTPException, status
@@ -7,6 +8,11 @@ from sqlalchemy.orm import Session
 from config.bd.models import IntegraRol, PasajeroViaje, Rol, Usuario, Vehiculo, Viaje
 from config.helpers.paginado import LIMITE_POR_DEFECTO, paginar
 from schemas.solicitudes import SolicitudResponse
+
+
+def _ahora() -> datetime:
+    """Fecha y hora actual sin zona horaria, igual que fecha_salida en la base."""
+    return datetime.now(UTC).replace(tzinfo=None)
 
 
 def _usuario_es_admin(db: Session, id_usuario: int) -> bool:
@@ -75,6 +81,12 @@ def crear_solicitud(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Viaje no encontrado o inactivo",
+        )
+
+    if viaje.fecha_salida <= _ahora():
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="El viaje ya salió: no se puede pedir lugar",
         )
 
     if _es_organizador_del_viaje(db, viaje, usuario.id):
@@ -149,6 +161,12 @@ def resolver_solicitud(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Viaje no encontrado",
+        )
+
+    if nuevo_estado == "aceptada" and not viaje.active:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="El viaje está cancelado: no se pueden aceptar pasajeros",
         )
 
     if not _es_organizador_del_viaje(db, viaje, usuario.id):
