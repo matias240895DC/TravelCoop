@@ -3,7 +3,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from config.bd.models import IntegraRol, Rol, Usuario, Vehiculo, Viaje
-from schemas.vehiculos import VehiculoCreate, VehiculoResponse, VehiculoUpdate
+from schemas.vehiculos import VehiculoCreate, VehiculoUpdate
+
+
+def _normalizar_descripcion(descripcion: str | None) -> str | None:
+    if descripcion is None:
+        return None
+    texto = descripcion.strip()
+    return texto or None
 
 
 def _usuario_es_admin(db: Session, id_usuario: int) -> bool:
@@ -20,8 +27,8 @@ def _usuario_es_admin(db: Session, id_usuario: int) -> bool:
 
 
 def _obtener_vehiculo_o_404(db: Session, id_vehiculo: int) -> Vehiculo:
-    vehiculo = db.scalar(select(Vehiculo).where(Vehiculo.id == id_vehiculo))
-    if not vehiculo:
+    vehiculo = db.get(Vehiculo, id_vehiculo)
+    if vehiculo is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Vehículo no encontrado",
@@ -62,7 +69,7 @@ def crear_vehiculo(
     db: Session,
     datos: VehiculoCreate,
     usuario: Usuario,
-) -> VehiculoResponse:
+) -> Vehiculo:
     if not usuario.active:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -77,18 +84,16 @@ def crear_vehiculo(
         marca=datos.marca.strip(),
         modelo=datos.modelo.strip(),
         lugares=datos.lugares,
+        descripcion=_normalizar_descripcion(datos.descripcion),
         id_usuario=usuario.id,
     )
     db.add(nuevo_vehiculo)
     db.commit()
     db.refresh(nuevo_vehiculo)
-    return VehiculoResponse.model_validate(nuevo_vehiculo)
+    return nuevo_vehiculo
 
 
-def listar_vehiculos(
-    db: Session,
-    usuario: Usuario,
-) -> list[VehiculoResponse]:
+def listar_vehiculos(db: Session, usuario: Usuario) -> list[Vehiculo]:
     if not usuario.active:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -96,13 +101,11 @@ def listar_vehiculos(
         )
 
     if _usuario_es_admin(db, usuario.id):
-        vehiculos = db.scalars(select(Vehiculo)).all()
-    else:
-        vehiculos = db.scalars(
-            select(Vehiculo).where(Vehiculo.id_usuario == usuario.id)
-        ).all()
+        return list(db.scalars(select(Vehiculo)).all())
 
-    return [VehiculoResponse.model_validate(v) for v in vehiculos]
+    return list(
+        db.scalars(select(Vehiculo).where(Vehiculo.id_usuario == usuario.id)).all()
+    )
 
 
 def editar_vehiculo(
@@ -110,7 +113,7 @@ def editar_vehiculo(
     id_vehiculo: int,
     datos: VehiculoUpdate,
     usuario: Usuario,
-) -> VehiculoResponse:
+) -> Vehiculo:
     if not usuario.active:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -131,10 +134,12 @@ def editar_vehiculo(
         vehiculo.modelo = cambios["modelo"].strip()
     if "lugares" in cambios and cambios["lugares"] is not None:
         vehiculo.lugares = cambios["lugares"]
+    if "descripcion" in cambios:
+        vehiculo.descripcion = _normalizar_descripcion(cambios["descripcion"])
 
     db.commit()
     db.refresh(vehiculo)
-    return VehiculoResponse.model_validate(vehiculo)
+    return vehiculo
 
 
 def eliminar_vehiculo(

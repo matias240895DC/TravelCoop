@@ -77,6 +77,7 @@ class Vehiculo(Base):
     marca: Mapped[str] = mapped_column(String(100))
     modelo: Mapped[str] = mapped_column(String(100))
     lugares: Mapped[int] = mapped_column(Integer)
+    descripcion: Mapped[str | None] = mapped_column(Text)
     id_usuario: Mapped[int] = mapped_column(ForeignKey("usuario.id"))
 
     usuario: Mapped["Usuario"] = relationship(back_populates="vehiculos")
