@@ -9,7 +9,7 @@ from config.bd.models import Usuario
 from config.helpers.seguridad import get_current_user
 from controllers import viaje as viaje_controller
 from schemas.paginado import Paginado
-from schemas.viaje import CrearViaje, UpdateViaje, ViajeResponse
+from schemas.viaje import CrearViaje, UpdateViaje, ViajeDetalleResponse, ViajeResponse
 
 router = APIRouter(prefix="/viajes", tags=["Viajes"])
 
@@ -32,6 +32,19 @@ def listar_viajes(
         limit=limit,
         offset=offset,
     )
+
+
+@router.get(
+    "/{viaje_id}",
+    summary="Ver el detalle de un viaje",
+    response_model=ViajeDetalleResponse,
+)
+def obtener_detalle_viaje(
+    viaje_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    _usuario_actual: Annotated[Usuario, Depends(get_current_user)],
+) -> ViajeDetalleResponse:
+    return viaje_controller.obtener_detalle_viaje(db=db, viaje_id=viaje_id)
 
 
 @router.post(
