@@ -246,7 +246,8 @@ def obtener_detalle_viaje(db: Session, viaje_id: int) -> dict[str, Any]:
         "lugares_libres": calcular_lugares_libres(db, viaje),
     }
 
-    def listar_mis_viajes(
+
+def listar_mis_viajes(
     db: Session,
     usuario: Usuario,
     rol: str,

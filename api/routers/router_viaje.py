@@ -1,5 +1,5 @@
 from datetime import date
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
@@ -29,6 +29,30 @@ def listar_viajes(
         id_localidad_origen=origen,
         id_localidad_destino=destino,
         fecha=fecha,
+        limit=limit,
+        offset=offset,
+    )
+
+
+@router.get(
+    "/mis-viajes",
+    summary="Ver mis viajes: los que organizo o en los que participo (RF-08)",
+    response_model=Paginado[ViajeResponse],
+)
+def listar_mis_viajes(
+    db: Annotated[Session, Depends(get_db)],
+    usuario_actual: Annotated[Usuario, Depends(get_current_user)],
+    rol: Annotated[
+        Literal["organizador", "pasajero"],
+        Query(description="organizador: los que organizo. pasajero: en los que participo"),
+    ],
+    limit: int = 10,
+    offset: int = 0,
+) -> Paginado[ViajeResponse]:
+    return viaje_controller.listar_mis_viajes(
+        db=db,
+        usuario=usuario_actual,
+        rol=rol,
         limit=limit,
         offset=offset,
     )

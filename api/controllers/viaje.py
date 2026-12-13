@@ -84,7 +84,8 @@ def obtener_detalle_viaje(db: Session, viaje_id: int) -> ViajeDetalleResponse:
         lugares_libres=datos["lugares_libres"],
     )
 
-    def listar_mis_viajes(
+
+def listar_mis_viajes(
     db: Session,
     usuario: Usuario,
     rol: str,
