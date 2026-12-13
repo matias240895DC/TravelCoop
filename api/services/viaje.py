@@ -105,6 +105,32 @@ def actualizar_viaje(
             detail="No se puede editar un viaje cancelado.",
         )
     datos_actualizados = viaje_data.model_dump(exclude_unset=True)
+
+    if "id_vehiculo" in datos_actualizados:
+        id_vehiculo = datos_actualizados["id_vehiculo"]
+        vehiculo = db.get(Vehiculo, id_vehiculo)
+        if vehiculo is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"El vehículo {id_vehiculo} no existe.",
+            )
+        if vehiculo.id_usuario != usuario.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="El vehículo no te pertenece.",
+            )
+
+    if "fecha_salida" in datos_actualizados:
+        fecha_salida = datos_actualizados["fecha_salida"].replace(tzinfo=None)
+        if fecha_salida <= datetime.now():
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="La fecha de salida debe ser futura.",
+            )
+        datos_actualizados["fecha_salida"] = fecha_salida
+
+
+
     origen = datos_actualizados.get("id_localidad_origen", viaje.id_localidad_origen)
     destino = datos_actualizados.get("id_localidad_destino", viaje.id_localidad_destino)
     if origen == destino:
@@ -112,6 +138,16 @@ def actualizar_viaje(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="La localidad de origen y destino no pueden ser la misma.",
         )
+
+    for campo_localidad in ("id_localidad_origen", "id_localidad_destino"):
+        if campo_localidad in datos_actualizados:
+            id_localidad = datos_actualizados[campo_localidad]
+            if db.get(Localidad, id_localidad) is None:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail=f"La localidad {id_localidad} no existe.",
+                )
+
 
     for campo, valor in datos_actualizados.items():
         setattr(viaje, campo, valor)
