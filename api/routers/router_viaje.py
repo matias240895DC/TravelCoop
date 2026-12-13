@@ -1,5 +1,5 @@
 from datetime import date
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
@@ -9,7 +9,7 @@ from config.bd.models import Usuario
 from config.helpers.seguridad import get_current_user
 from controllers import viaje as viaje_controller
 from schemas.paginado import Paginado
-from schemas.viaje import CrearViaje, UpdateViaje, ViajeResponse
+from schemas.viaje import CrearViaje, UpdateViaje, ViajeDetalleResponse, ViajeResponse
 
 router = APIRouter(prefix="/viajes", tags=["Viajes"])
 
@@ -32,6 +32,43 @@ def listar_viajes(
         limit=limit,
         offset=offset,
     )
+
+
+@router.get(
+    "/mis-viajes",
+    summary="Ver mis viajes: los que organizo o en los que participo (RF-08)",
+    response_model=Paginado[ViajeResponse],
+)
+def listar_mis_viajes(
+    db: Annotated[Session, Depends(get_db)],
+    usuario_actual: Annotated[Usuario, Depends(get_current_user)],
+    rol: Annotated[
+        Literal["organizador", "pasajero"],
+        Query(description="organizador: los que organizo. pasajero: en los que participo"),
+    ],
+    limit: int = 10,
+    offset: int = 0,
+) -> Paginado[ViajeResponse]:
+    return viaje_controller.listar_mis_viajes(
+        db=db,
+        usuario=usuario_actual,
+        rol=rol,
+        limit=limit,
+        offset=offset,
+    )
+
+
+@router.get(
+    "/{viaje_id}",
+    summary="Ver el detalle de un viaje",
+    response_model=ViajeDetalleResponse,
+)
+def obtener_detalle_viaje(
+    viaje_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    _usuario_actual: Annotated[Usuario, Depends(get_current_user)],
+) -> ViajeDetalleResponse:
+    return viaje_controller.obtener_detalle_viaje(db=db, viaje_id=viaje_id)
 
 
 @router.post(
