@@ -8,4 +8,4 @@ class SolicitudResponse(BaseModel):
     id_viaje: int
     id_usuario: int
     estado_reserva: str
-    rol_participacion: int
+    rol_participacion: str
