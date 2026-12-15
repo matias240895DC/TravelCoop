@@ -7,6 +7,7 @@ from schemas.solicitudes import SolicitudResponse
 from schemas.viaje import ViajeResponse
 from services import admin as admin_service
 from services import solicitudes as solicitudes_service
+from services import viaje as viaje_service
 
 
 def listar_usuarios(db: Session) -> list[UsuarioAdmin]:
@@ -41,4 +42,16 @@ def listar_viajes(
     offset: int,
 ) -> Paginado[ViajeResponse]:
     resultado = admin_service.listar_viajes(db, active, limit, offset)
-    return Paginado[ViajeResponse].model_validate(resultado)
+    # Calcula los lugares libres de cada viaje, igual que la cartelera.
+    items = [
+        ViajeResponse.model_validate(viaje).model_copy(
+            update={"lugares_libres": viaje_service.calcular_lugares_libres(db, viaje)}
+        )
+        for viaje in resultado["items"]
+    ]
+    return Paginado[ViajeResponse](
+        items=items,
+        total=resultado["total"],
+        limit=resultado["limit"],
+        offset=resultado["offset"],
+    )
