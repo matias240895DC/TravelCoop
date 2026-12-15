@@ -94,6 +94,9 @@ class Viaje(Base):
     )
     descripcion: Mapped[str | None] = mapped_column(Text)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
+    estado: Mapped[str] = mapped_column(
+        String(20), default="activo", server_default="activo"
+    )
     costo_por_persona: Mapped[Decimal] = mapped_column(Numeric(10, 2))
     id_vehiculo: Mapped[int] = mapped_column(ForeignKey("vehiculo.id"))
     id_localidad_origen: Mapped[int] = mapped_column(ForeignKey("localidad.id"))
@@ -118,9 +121,16 @@ class PasajeroViaje(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     estado_reserva: Mapped[str] = mapped_column(String(30))
-    rol_participacion: Mapped[str] = mapped_column(String(30))
+    id_rol: Mapped[int] = mapped_column(ForeignKey("rol.id"))
     id_usuario: Mapped[int] = mapped_column(ForeignKey("usuario.id"))
     id_viaje: Mapped[int] = mapped_column(ForeignKey("viaje.id"))
+
+    rol: Mapped["Rol"] = relationship()
+
+    @property
+    def rol_participacion(self) -> str:
+        """Devuelve el nombre del rol asociado a la FK id_rol."""
+        return self.rol.nombre
 
 
 class Calificacion(Base):

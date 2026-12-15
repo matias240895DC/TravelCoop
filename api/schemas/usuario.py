@@ -13,10 +13,10 @@ class UsuarioCreate(BaseModel):
     )
     telefono: str | None = Field(None, max_length=30, description="Teléfono")
     direccion: str | None = Field(None, max_length=255, description="Dirección")
-    rol: str = Field(
-        default="usuario",
+    rol: str | None = Field(
+        default=None,
         max_length=50,
-        description='Nombre del rol a asignar, por ejemplo "usuario" o "admin"',
+        description='Nombre del rol opcional a asignar, por ejemplo "admin", "organizador" o "pasajero"',
     )
 
 

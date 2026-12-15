@@ -38,7 +38,7 @@ def ver_solicitudes_del_viaje(
     db: Annotated[Session, Depends(get_db)],
     usuario_actual: Annotated[Usuario, Depends(get_current_user)],
     estado: Annotated[
-        Literal["pendiente", "aceptada", "rechazada"] | None,
+        Literal["pendiente", "aceptada", "rechazada", "cancelada"] | None,
         Query(description="Filtra por estado de la solicitud"),
     ] = None,
     limit: int = LIMITE_POR_DEFECTO,
@@ -48,6 +48,30 @@ def ver_solicitudes_del_viaje(
         db=db,
         usuario=usuario_actual,
         id_viaje=id_viaje,
+        estado=estado,
+        limit=limit,
+        offset=offset,
+    )
+
+
+@router.get(
+    "/solicitudes/mias",
+    summary="Listar mis solicitudes como pasajero",
+    response_model=Paginado[SolicitudResponse],
+)
+def ver_mis_solicitudes(
+    db: Annotated[Session, Depends(get_db)],
+    usuario_actual: Annotated[Usuario, Depends(get_current_user)],
+    estado: Annotated[
+        Literal["pendiente", "aceptada", "rechazada", "cancelada"] | None,
+        Query(description="Filtra por estado de la solicitud"),
+    ] = None,
+    limit: int = LIMITE_POR_DEFECTO,
+    offset: int = 0,
+) -> Paginado[SolicitudResponse]:
+    return solicitudes_controller.listar_mis_solicitudes(
+        db=db,
+        usuario=usuario_actual,
         estado=estado,
         limit=limit,
         offset=offset,

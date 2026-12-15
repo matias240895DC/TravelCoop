@@ -6,12 +6,9 @@ from fastapi import HTTPException, status
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from config.bd.models import IntegraRol, Rol, Usuario
+from config.bd.models import Usuario
 from config.settings import settings
 from schemas.auth import LoginRequest, RegistroRequest, TokenResponse
-
-# Nombre del rol que reciben todos los que se registran, tal como figura en la tabla "rol".
-NOMBRE_ROL_USUARIO = "usuario"
 
 
 def hashear_password(password: str) -> str:
@@ -34,7 +31,7 @@ def crear_token_acceso(id_usuario: int) -> str:
 
 
 def registrar_usuario(db: Session, datos: RegistroRequest) -> Usuario:
-    """Crea un usuario nuevo con rol "usuario" y la contraseña hasheada."""
+    """Crea un usuario nuevo con la contraseña hasheada (sin roles asignados aún)."""
     email = datos.email.lower()
 
     repetido = db.scalars(
@@ -46,15 +43,6 @@ def registrar_usuario(db: Session, datos: RegistroRequest) -> Usuario:
             detail="El email o el DNI ya están registrados",
         )
 
-    rol = db.scalars(
-        select(Rol).where(Rol.nombre == NOMBRE_ROL_USUARIO, Rol.active.is_(True))
-    ).first()
-    if rol is None:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="El rol 'usuario' no está configurado en la base de datos",
-        )
-
     usuario = Usuario(
         nombre=datos.nombre,
         apellido=datos.apellido,
@@ -64,7 +52,6 @@ def registrar_usuario(db: Session, datos: RegistroRequest) -> Usuario:
     )
     db.add(usuario)
     db.flush()
-    db.add(IntegraRol(id_usuario=usuario.id, id_rol=rol.id))
     db.commit()
     db.refresh(usuario)
     return usuario
