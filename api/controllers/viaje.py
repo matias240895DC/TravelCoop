@@ -13,11 +13,18 @@ from schemas.viaje import (
 from services import viaje as viaje_service
 
 
+def _con_lugares_libres(db: Session, viaje) -> ViajeResponse:
+    """Arma la respuesta del viaje con sus lugares libres calculados."""
+    return ViajeResponse.model_validate(viaje).model_copy(
+        update={"lugares_libres": viaje_service.calcular_lugares_libres(db, viaje)}
+    )
+
+
 def crear_viaje(
     db: Session, viaje_data: CrearViaje, usuario: Usuario
 ) -> ViajeResponse:
     viaje = viaje_service.crear_viaje(db=db, viaje_data=viaje_data, usuario=usuario)
-    return ViajeResponse.model_validate(viaje)
+    return _con_lugares_libres(db, viaje)
 
 
 def actualizar_viaje(
@@ -32,17 +39,17 @@ def actualizar_viaje(
         viaje_data=viaje_data,
         usuario=usuario,
     )
-    return ViajeResponse.model_validate(viaje)
+    return _con_lugares_libres(db, viaje)
 
 
 def cancelar_viaje(db: Session, viaje_id: int, usuario: Usuario) -> ViajeResponse:
     viaje = viaje_service.cancelar_viaje(db=db, viaje_id=viaje_id, usuario=usuario)
-    return ViajeResponse.model_validate(viaje)
+    return _con_lugares_libres(db, viaje)
 
 
 def finalizar_viaje(db: Session, viaje_id: int, usuario: Usuario) -> ViajeResponse:
     viaje = viaje_service.finalizar_viaje(db=db, viaje_id=viaje_id, usuario=usuario)
-    return ViajeResponse.model_validate(viaje)
+    return _con_lugares_libres(db, viaje)
 
 
 def listar_viajes(
