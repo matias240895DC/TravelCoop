@@ -46,6 +46,7 @@ class ViajeResponse(BaseModel):
     fecha_creacion: datetime
     descripcion: str | None
     active: bool
+    estado: str
     costo_por_persona: Decimal
     id_vehiculo: int
     id_localidad_origen: int

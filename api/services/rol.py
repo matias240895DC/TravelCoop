@@ -2,12 +2,33 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from config.bd.models import Rol
+from config.bd.models import IntegraRol, Rol
 from schemas.rol import RolCreate, RolFiltros, RolUpdate
 
-# Roles que usa el código: el registro busca "usuario" y require_admin busca "admin".
-# No se pueden renombrar ni desactivar, porque la app dejaría de funcionar.
-ROLES_BASE = ("usuario", "admin")
+
+def obtener_rol_activo(db: Session, nombre: str) -> Rol:
+    """Busca un rol activo por nombre en la tabla parámetro 'rol'."""
+    rol = db.scalars(
+        select(Rol).where(Rol.nombre == nombre, Rol.active.is_(True))
+    ).first()
+    if rol is None:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"El rol '{nombre}' no está configurado o está inactivo en la base de datos.",
+        )
+    return rol
+
+
+def asignar_rol_usuario(db: Session, id_usuario: int, id_rol: int) -> None:
+    """Asigna el rol al usuario en integra_rol si todavía no lo tiene."""
+    existente = db.scalars(
+        select(IntegraRol).where(
+            IntegraRol.id_usuario == id_usuario,
+            IntegraRol.id_rol == id_rol,
+        )
+    ).first()
+    if existente is None:
+        db.add(IntegraRol(id_usuario=id_usuario, id_rol=id_rol))
 
 
 def _buscar_rol(db: Session, id_rol: int) -> Rol:
@@ -36,8 +57,8 @@ def _verificar_nombre_libre(
 
 
 def _proteger_rol_base(rol: Rol, accion: str) -> None:
-    """Responde 400 si se intenta cambiar un rol que el código necesita."""
-    if rol.nombre in ROLES_BASE:
+    """Responde 400 si se intenta modificar un rol del sistema."""
+    if rol.nombre in ("admin", "organizador", "pasajero"):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"El rol '{rol.nombre}' es del sistema y no se puede {accion}.",
@@ -67,7 +88,7 @@ def crear_rol(db: Session, datos: RolCreate) -> Rol:
 
 
 def editar_rol(db: Session, id_rol: int, datos: RolUpdate) -> Rol:
-    """Cambia solo los campos enviados. Los roles base no se pueden renombrar."""
+    """Cambia solo los campos enviados. Los roles del sistema no se pueden renombrar."""
     rol = _buscar_rol(db, id_rol)
     cambios = datos.model_dump(exclude_unset=True)
 
@@ -95,11 +116,10 @@ def activar_rol(db: Session, id_rol: int) -> Rol:
 
 
 def desactivar_rol(db: Session, id_rol: int) -> Rol:
-    """Desactiva un rol. Los roles base no se pueden desactivar."""
+    """Desactiva un rol. Los roles del sistema no se pueden desactivar."""
     rol = _buscar_rol(db, id_rol)
     _proteger_rol_base(rol, "desactivar")
     rol.active = False
     db.commit()
     db.refresh(rol)
     return rol
-    

@@ -40,6 +40,11 @@ def cancelar_viaje(db: Session, viaje_id: int, usuario: Usuario) -> ViajeRespons
     return ViajeResponse.model_validate(viaje)
 
 
+def finalizar_viaje(db: Session, viaje_id: int, usuario: Usuario) -> ViajeResponse:
+    viaje = viaje_service.finalizar_viaje(db=db, viaje_id=viaje_id, usuario=usuario)
+    return ViajeResponse.model_validate(viaje)
+
+
 def listar_viajes(
     db: Session,
     id_localidad_origen: int | None,
@@ -53,6 +58,32 @@ def listar_viajes(
         id_localidad_origen=id_localidad_origen,
         id_localidad_destino=id_localidad_destino,
         fecha=fecha,
+        limit=limit,
+        offset=offset,
+    )
+    items = [
+        ViajeResponse.model_validate(viaje).model_copy(
+            update={"lugares_libres": viaje_service.calcular_lugares_libres(db, viaje)}
+        )
+        for viaje in resultado["items"]
+    ]
+    return Paginado[ViajeResponse](
+        items=items,
+        total=resultado["total"],
+        limit=resultado["limit"],
+        offset=resultado["offset"],
+    )
+
+
+def listar_todos_los_viajes(
+    db: Session,
+    estado: str | None,
+    limit: int,
+    offset: int,
+) -> Paginado[ViajeResponse]:
+    resultado = viaje_service.listar_todos_los_viajes(
+        db=db,
+        estado=estado,
         limit=limit,
         offset=offset,
     )

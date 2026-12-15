@@ -2,8 +2,9 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from config.bd.models import IntegraRol, Rol, Usuario, Vehiculo, Viaje
+from config.bd.models import Usuario, Vehiculo, Viaje
 from schemas.vehiculos import VehiculoCreate, VehiculoUpdate
+from services.admin import es_admin
 
 
 def _normalizar_descripcion(descripcion: str | None) -> str | None:
@@ -14,16 +15,7 @@ def _normalizar_descripcion(descripcion: str | None) -> str | None:
 
 
 def _usuario_es_admin(db: Session, id_usuario: int) -> bool:
-    consulta = (
-        select(IntegraRol.id)
-        .join(Rol, Rol.id == IntegraRol.id_rol)
-        .where(
-            IntegraRol.id_usuario == id_usuario,
-            Rol.nombre == "admin",
-            Rol.active.is_(True),
-        )
-    )
-    return db.execute(consulta).first() is not None
+    return es_admin(db, id_usuario)
 
 
 def _obtener_vehiculo_o_404(db: Session, id_vehiculo: int) -> Vehiculo:

@@ -39,7 +39,7 @@ def listar_solicitudes(
     db: Annotated[Session, Depends(get_db)],
     usuario_actual: Annotated[Usuario, Depends(require_admin)],
     estado: Annotated[
-        Literal["pendiente", "aceptada", "rechazada"] | None,
+        Literal["pendiente", "aceptada", "rechazada", "cancelada"] | None,
         Query(description="Filtra por estado de la solicitud"),
     ] = None,
     id_viaje: Annotated[int | None, Query(gt=0, description="Filtra por viaje")] = None,

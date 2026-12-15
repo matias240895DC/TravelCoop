@@ -16,6 +16,18 @@ PAIS = "Argentina"
 # PostgreSQL acepta hasta 65535 valores por consulta; cada localidad usa 7.
 TAMANIO_TANDA = 1000
 
+ACENTOS_ORIGEN = "áéíóúü"
+ACENTOS_DESTINO = "aeiouu"
+_TABLA_SIN_TILDES = str.maketrans(ACENTOS_ORIGEN, ACENTOS_DESTINO)
+
+
+def _sin_tildes(texto: str) -> str:
+    return texto.strip().lower().translate(_TABLA_SIN_TILDES)
+
+
+def _columna_sin_tildes(columna: Any) -> Any:
+    return func.translate(func.lower(columna), ACENTOS_ORIGEN, ACENTOS_DESTINO)
+
 
 def _coordenada(valor: float | None) -> Decimal | None:
     if valor is None:
@@ -75,9 +87,15 @@ def listar_localidades(
 ) -> dict[str, Any]:
     consulta = select(Localidad).order_by(Localidad.provincia, Localidad.nombre)
     if nombre:
-        consulta = consulta.where(Localidad.nombre.ilike(f"%{nombre}%"))
+        consulta = consulta.where(
+            _columna_sin_tildes(Localidad.nombre).like(f"%{_sin_tildes(nombre)}%")
+        )
     if provincia:
-        consulta = consulta.where(Localidad.provincia.ilike(f"%{provincia}%"))
+        consulta = consulta.where(
+            _columna_sin_tildes(Localidad.provincia).like(
+                f"%{_sin_tildes(provincia)}%"
+            )
+        )
     return paginar(db, consulta, limit=limit, offset=offset)
 
 

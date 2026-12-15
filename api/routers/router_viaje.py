@@ -7,8 +7,10 @@ from sqlalchemy.orm import Session
 from config.bd.database import get_db
 from config.bd.models import Usuario
 from config.helpers.seguridad import get_current_user
+from controllers import solicitudes as solicitudes_controller
 from controllers import viaje as viaje_controller
 from schemas.paginado import Paginado
+from schemas.solicitudes import SolicitudResponse
 from schemas.viaje import CrearViaje, UpdateViaje, ViajeDetalleResponse, ViajeResponse
 
 router = APIRouter(prefix="/viajes", tags=["Viajes"])
@@ -29,6 +31,29 @@ def listar_viajes(
         id_localidad_origen=origen,
         id_localidad_destino=destino,
         fecha=fecha,
+        limit=limit,
+        offset=offset,
+    )
+
+
+@router.get(
+    "/todos",
+    summary="Listar todos los viajes (activos, finalizados y cancelados)",
+    response_model=Paginado[ViajeResponse],
+)
+def listar_todos_los_viajes(
+    db: Annotated[Session, Depends(get_db)],
+    _usuario_actual: Annotated[Usuario, Depends(get_current_user)],
+    estado: Annotated[
+        Literal["activo", "finalizado", "cancelado"] | None,
+        Query(description="Filtra por estado del viaje"),
+    ] = None,
+    limit: int = 10,
+    offset: int = 0,
+) -> Paginado[ViajeResponse]:
+    return viaje_controller.listar_todos_los_viajes(
+        db=db,
+        estado=estado,
         limit=limit,
         offset=offset,
     )
@@ -109,4 +134,34 @@ def cancelar_viaje(
 ) -> ViajeResponse:
     return viaje_controller.cancelar_viaje(
         db=db, viaje_id=viaje_id, usuario=usuario_actual
+    )
+
+
+@router.post(
+    "/{viaje_id}/finalizar",
+    summary="Finalizar un viaje manualmente (solo organizador)",
+    response_model=ViajeResponse,
+)
+def finalizar_viaje(
+    viaje_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    usuario_actual: Annotated[Usuario, Depends(get_current_user)],
+) -> ViajeResponse:
+    return viaje_controller.finalizar_viaje(
+        db=db, viaje_id=viaje_id, usuario=usuario_actual
+    )
+
+
+@router.post(
+    "/{viaje_id}/salir",
+    summary="Bajarse de un viaje activo o cancelar mi solicitud como pasajero",
+    response_model=SolicitudResponse,
+)
+def salir_de_viaje(
+    viaje_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    usuario_actual: Annotated[Usuario, Depends(get_current_user)],
+) -> SolicitudResponse:
+    return solicitudes_controller.salir_de_viaje(
+        db=db, id_viaje=viaje_id, usuario=usuario_actual
     )

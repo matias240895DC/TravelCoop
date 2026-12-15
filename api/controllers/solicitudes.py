@@ -31,6 +31,31 @@ def rechazar_solicitud(
     return solicitudes_service.resolver_solicitud(db, id_solicitud, "rechazada", usuario)
 
 
+def salir_de_viaje(
+    db: Session,
+    id_viaje: int,
+    usuario: Usuario,
+) -> SolicitudResponse:
+    return solicitudes_service.salir_de_viaje(db, id_viaje, usuario)
+
+
+def listar_mis_solicitudes(
+    db: Session,
+    usuario: Usuario,
+    estado: str | None = None,
+    limit: int = LIMITE_POR_DEFECTO,
+    offset: int = 0,
+) -> Paginado[SolicitudResponse]:
+    resultado = solicitudes_service.listar_mis_solicitudes(
+        db=db,
+        usuario=usuario,
+        estado=estado,
+        limit=limit,
+        offset=offset,
+    )
+    return Paginado[SolicitudResponse].model_validate(resultado)
+
+
 def listar_solicitudes_viaje(
     db: Session,
     usuario: Usuario,

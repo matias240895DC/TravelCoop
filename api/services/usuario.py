@@ -49,7 +49,7 @@ def filtrar_usuarios(db: Session, filtros: UsuarioFiltros) -> list[Usuario]:
 
 
 def crear_usuario(db: Session, datos: UsuarioCreate) -> Usuario:
-    """Crea un usuario con la contraseña hasheada y le asigna el rol pedido."""
+    """Crea un usuario con la contraseña hasheada y, si se indica, le asigna el rol pedido."""
     email = datos.email.lower()
 
     repetido = db.scalars(
@@ -61,7 +61,7 @@ def crear_usuario(db: Session, datos: UsuarioCreate) -> Usuario:
             detail="El email o el DNI ya están registrados.",
         )
 
-    rol = _buscar_rol_activo(db, datos.rol)
+    rol = _buscar_rol_activo(db, datos.rol) if datos.rol else None
 
     usuario = Usuario(
         nombre=datos.nombre,
@@ -76,7 +76,8 @@ def crear_usuario(db: Session, datos: UsuarioCreate) -> Usuario:
     db.add(usuario)
     db.flush()  # Asigna el id al usuario sin cerrar la operación todavía.
 
-    db.add(IntegraRol(id_usuario=usuario.id, id_rol=rol.id))
+    if rol is not None:
+        db.add(IntegraRol(id_usuario=usuario.id, id_rol=rol.id))
     db.commit()  # Usuario y rol se guardan juntos: o los dos, o ninguno.
     db.refresh(usuario)
     return usuario

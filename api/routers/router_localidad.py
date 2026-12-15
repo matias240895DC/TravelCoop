@@ -32,8 +32,14 @@ def importar_localidades(
 )
 def listar_localidades(
     db: Annotated[Session, Depends(get_db)],
-    nombre: Annotated[str | None, Query(description="Parte del nombre")] = None,
-    provincia: Annotated[str | None, Query(description="Parte de la provincia")] = None,
+    nombre: Annotated[
+        str | None,
+        Query(description="Nombre de ciudad o localidad (ej: Posadas, Jardin America)"),
+    ] = None,
+    provincia: Annotated[
+        str | None,
+        Query(description="Nombre de provincia (ej: Misiones, Cordoba)"),
+    ] = None,
     limit: int = LIMITE_POR_DEFECTO,
     offset: int = 0,
 ) -> Paginado[LocalidadResponse]:
