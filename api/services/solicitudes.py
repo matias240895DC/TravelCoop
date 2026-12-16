@@ -226,7 +226,10 @@ def resolver_solicitud(
             detail="Solicitud no encontrada",
         )
 
-    viaje = db.scalar(select(Viaje).where(Viaje.id == solicitud.id_viaje))
+    # Bloquea la fila del viaje en la transacción para evitar sobreventa ante aprobaciones simultáneas.
+    viaje = db.scalar(
+        select(Viaje).where(Viaje.id == solicitud.id_viaje).with_for_update()
+    )
     if not viaje:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

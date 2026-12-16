@@ -71,7 +71,7 @@ La primera vez descarga Python y PostgreSQL. Puede tardar.
 docker compose ps
 ```
 
-`api-app-1` tiene que estar en ejecución. `api-db-1` tiene que estar en ejecución y `healthy`.
+`api-app-1` tiene que estar en ejecución. `api-db-1` y `api-redis-1` tienen que estar en ejecución y `healthy`. (`api-migraciones-1` corre `alembic upgrade head && python crear_admin.py` y se apaga al terminar.)
 
 7. Abrí Swagger:
 
@@ -79,14 +79,20 @@ docker compose ps
 http://localhost:8000/api/docs
 ```
 
+Logueate como admin en `POST /api/auth/login` (con `ADMIN_EMAIL` y `ADMIN_PASSWORD` de tu `.env`) y corré una sola vez `GET /api/localidades/importar` para cargar las localidades y precargar Redis.
+
 ## Comandos
 
 | Comando | Para qué sirve |
 | --- | --- |
 | `docker compose up --build -d` | Enciende y reconstruye la imagen |
 | `docker compose up -d` | Enciende sin reconstruir |
-| `docker compose ps` | Muestra si los contenedores están corriendo |
-| `docker compose logs app` | Muestra los mensajes de la aplicación |
+| `docker compose ps` | Muestra si `app`, `db` y `redis` están corriendo |
+| `docker compose logs -f app` | Muestra los logs de la aplicación en tiempo real |
+| `docker compose logs migraciones` | Muestra las migraciones y el resultado de `crear_admin.py` |
+| `docker compose exec app python crear_admin.py` | Crea o verifica manualmente el usuario admin |
+| `docker compose exec redis redis-cli KEYS "localidades:*"` | Lista las claves en caché de Redis |
+| `docker compose exec redis redis-cli FLUSHDB` | Limpia la caché de Redis |
 | `docker compose down` | Apaga los contenedores. La base queda guardada |
 | `docker compose down -v` | Apaga y borra también los datos de la base |
 | `docker compose exec db psql -U travelcoop -d travelcoop` | Entra a la base |
@@ -94,5 +100,5 @@ http://localhost:8000/api/docs
 ## Dónde está cada cosa
 
 - La API se abre en el puerto `APP_PORT` del `.env` (8000), en `http://localhost:8000/api/docs`.
-- La base, desde tu computadora, está en `localhost` y el puerto `POSTGRES_PORT` (5432). El navegador no muestra una página en ese puerto.
-- Dentro de Docker, la aplicación llega a la base por el nombre `db`. `localhost` dentro del contenedor es el propio contenedor.
+- PostgreSQL, desde tu computadora, está en `localhost` y el puerto `POSTGRES_PORT` (5432). Redis está en `localhost:6379`.
+- Dentro de Docker, la aplicación llega a PostgreSQL por el nombre `db` y a Redis por el nombre `redis`. `localhost` dentro del contenedor es el propio contenedor.

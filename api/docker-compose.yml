@@ -11,7 +11,7 @@ services:
     build: .
 
     # Corre esto en vez del CMD del Dockerfile. "head" es la última migración que existe.
-    command: ["alembic", "upgrade", "head"]
+    command: ["sh", "-c", "alembic upgrade head && python crear_admin.py"]
 
     # Necesita las mismas variables que la aplicación para conectarse a la base.
     env_file:
