@@ -13,17 +13,21 @@ TravelCoop
 ├── README.md            esta guía, Docker, la forma de trabajar y Git
 ├── .gitignore           qué no se sube, para api y para frontend
 └── api
-    ├── main.py            arranca la API y conecta el router maestro
+    ├── main.py            arranca la API, conecta el router maestro, slowapi y GZip
+    ├── crear_admin.py     crea el usuario administrador usando los datos del .env
     ├── routers            el maestro incluye cada router. Cada router llama a su controller
-    ├── controllers        reciben el pedido y llaman a services
-    ├── services           la lógica. Llaman a los esquemas
-    ├── schemas            los esquemas, el Model de los datos
+    ├── controllers        reciben el pedido, llaman a services y arman la respuesta
+    ├── services           la lógica de negocio y consultas a la base
+    ├── schemas            los esquemas Pydantic de entrada y salida
+    ├── alembic            migraciones versionadas de la base de datos
     ├── config
-    │   ├── bd             conexión y configuración de la base
-    │   └── helpers        funciones de apoyo y optimización
+    │   ├── settings.py    variables de entorno leídas con Pydantic BaseSettings
+    │   ├── bd             conexión y modelos SQLAlchemy
+    │   └── helpers        seguridad JWT, paginado, rate limit, Georef y caché Redis
+    ├── documentacion      SRS, diagrama de clases e informes de pruebas
     ├── Dockerfile
-    ├── docker-compose.yml
-    ├── docker.md          la misma guía de Docker, dentro de api
+    ├── docker-compose.yml levanta PostgreSQL, Redis, migraciones+admin y la API
+    ├── docker.md          guía rápida de Docker dentro de api
     ├── .env               claves de tu máquina, no se sube
     ├── .env.example       plantilla de esas claves, sí se sube
     ├── requirements.txt
@@ -297,9 +301,20 @@ Cuando te toca una tarea, creás los archivos de esa pieza en cada capa. Si la t
 
 Una persona puede tener una sola tarea y crear varios archivos, porque la misma tarea pasa por el router, el controller y el service. Todo eso va en archivos, no adentro de `main.py`.
 
-### Qué hay hoy y qué falta completar
+### Qué está implementado en la API
 
-Las carpetas `routers`, `controllers`, `services` y `config` ya están creadas. En `routers` el archivo maestro es `router_master.py`. `main.py` conecta solo ese maestro, con `prefix=api_prefix` leído de `API_PREFIX`. El maestro incluye `router_health.py`, y la ruta de prueba queda en `/api/health`. La carpeta `schemas` se crea cuando se arme el primer esquema. Cuando se cree un router nuevo, se suma en `router_master.py` sin repetir el prefijo. Así ninguna dirección queda `/api/api`.
+La API ya implementa todas las capas MVC (`routers`, `controllers`, `services`, `schemas`, `config`) conectadas desde `routers/router_master.py` con el prefijo `API_PREFIX` (`/api`):
+
+| Módulo | Rutas principales | Detalle |
+| --- | --- | --- |
+| **Health** | `GET /api/health` | Verifica que la API responda (`{"estado": "ok"}`) |
+| **Auth** | `POST /api/auth/registro`, `POST /api/auth/login` | Contraseñas con `bcrypt`, tokens JWT y rate limit (`5/minute` con `slowapi`). El usuario se registra sin rol fijo |
+| **Localidades** | `GET /api/localidades/`, `/todas`, `/{id}`, `/importar` *(admin)* | Importa las 4.037 localidades de Argentina desde la API Georef, filtra sin distinguir tildes y usa **caché en Redis** con precarga automática al importar |
+| **Vehículos** | `POST/GET/PATCH/DELETE /api/vehiculos/` | CRUD de vehículos del usuario (el admin puede ver y gestionar todos) |
+| **Viajes** | `POST/GET/PATCH /api/viajes/`, `/todos`, `/mis-viajes`, `/{id}`, `/cancelar`, `/finalizar`, `/salir` | Regla de un único viaje activo por usuario, finalización manual, bajada del pasajero, lugares libres calculados y respuestas enriquecidas con localidades, vehículo y organizador |
+| **Solicitudes** | `POST /api/viajes/{id}/solicitudes`, `GET /api/viajes/{id}/solicitudes`, `GET /api/solicitudes/mias`, `PATCH /api/solicitudes/{id}/aceptar\|rechazar` | Bloqueo de fila con `FOR UPDATE` al aceptar para evitar sobreventa, asignación dinámica de rol `pasajero` al aceptar y limpieza automática de otras solicitudes pendientes |
+| **Calificaciones** | `POST/GET /api/viajes/{id}/calificaciones`, `GET /api/viajes/{id}/participantes`, `GET /api/usuarios/{id}/calificaciones` | Calificaciones (1 a 5 + comentario) entre compañeros de viajes finalizados, sin duplicados y con promedio de reputación |
+| **Admin, Usuarios y Roles** | `GET /api/admin/*`, CRUD `/api/usuarios/*`, CRUD `/api/roles/*` | Rutas protegidas con `require_admin`. Los 3 roles base (`admin`, `organizador`, `pasajero`) se precargan por migración de Alembic y el usuario `admin` se crea automáticamente desde `docker-compose.yml` con `crear_admin.py` |
 
 ## Cómo arrancar Docker y el proyecto
 
@@ -411,7 +426,12 @@ En macOS y Linux:
 cp .env.example .env
 ```
 
-Abrí `.env` y dejá una clave propia en `POSTGRES_PASSWORD`. Esa clave queda solo en tu computadora. El `.env` no se sube a GitHub.
+Abrí `.env` y configurá tus valores locales (el `.env` no se sube a GitHub):
+
+- `POSTGRES_PASSWORD`: clave propia para PostgreSQL.
+- `JWT_SECRET`: clave secreta larga para firmar los tokens JWT (obligatoria).
+- `ADMIN_EMAIL` y `ADMIN_PASSWORD`: credenciales del usuario administrador que se crea automáticamente al levantar Docker.
+- `REDIS_HOST` y `REDIS_PORT`: ya traen valores por defecto (`redis` y `6379`).
 
 Creá el entorno de Python de tu máquina.
 
@@ -445,7 +465,7 @@ docker compose up --build -d
 
 Qué hace cada parte:
 
-- `docker compose` lee `docker-compose.yml` y enciende la aplicación y la base juntas.
+- `docker compose` lee `docker-compose.yml` y levanta todo el stack en orden: PostgreSQL (`db`), Redis (`redis`), `migraciones` (`alembic upgrade head && python crear_admin.py`) y la API (`app`).
 - `up` crea los contenedores, si todavía no existen, y los arranca.
 - `--build` arma otra vez la imagen de la aplicación. La primera vez descarga Python e instala `requirements.txt`.
 - `-d` deja los contenedores corriendo y te devuelve la terminal.
@@ -456,14 +476,17 @@ La primera vez tarda. Al terminar, mirá el estado:
 docker compose ps
 ```
 
-Tienen que aparecer dos contenedores:
+Tienen que aparecer tres contenedores en ejecución:
 
 - `api-app-1` en ejecución, con el puerto `8000`
 - `api-db-1` en ejecución y `healthy`, con el puerto `5432`
+- `api-redis-1` en ejecución y `healthy`, con el puerto `6379`
 
-`healthy` quiere decir que la base ya acepta conexiones.
+(`api-migraciones-1` ejecuta las migraciones de Alembic + `crear_admin.py` y se detiene con código `0` antes de que arranque `app`.)
 
-### 6. Comprobar que responde
+`healthy` quiere decir que PostgreSQL y Redis ya aceptan conexiones.
+
+### 6. Comprobar que responde y cargar localidades
 
 La API se abre en el navegador:
 
@@ -471,9 +494,14 @@ La API se abre en el navegador:
 http://localhost:8000/api/docs
 ```
 
-Ahí está Swagger. La ruta de prueba es `GET /api/health` y tiene que devolver `{"estado": "ok"}`.
+Ahí está Swagger.
 
-El puerto `5432` es la base. El navegador no muestra una página ahí. Para ver la base, entrá con este comando, parado en `api`:
+1. Probá `GET /api/health`: tiene que devolver `{"estado": "ok"}`.
+2. Iniciá sesión como administrador en `POST /api/auth/login` con el `ADMIN_EMAIL` y `ADMIN_PASSWORD` de tu `.env`, copiá el `access_token` y pegalo en el botón **Authorize** de Swagger.
+3. Corré una sola vez `GET /api/localidades/importar`: descarga las 4.037 localidades de Argentina desde la API Georef, las guarda en PostgreSQL y precarga automáticamente el snapshot en Redis.
+4. Probá `GET /api/localidades/todas` o `GET /api/localidades/?provincia=misiones` para confirmar que responde desde la caché de Redis.
+
+El puerto `5432` es PostgreSQL y el `6379` es Redis. El navegador no muestra una página en esos puertos. Para ver la base, entrá con este comando, parado en `api`:
 
 ```bash
 docker compose exec db psql -U travelcoop -d travelcoop
@@ -488,23 +516,28 @@ El prompt pasa a `travelcoop=#`. Ahí:
 ```
 
 - `\conninfo` muestra a qué base estás conectado.
-- `\dt` lista las tablas. Si todavía no hay tablas, la base está vacía y eso es lo esperado al principio.
+- `\dt` lista las tablas creadas por las migraciones de Alembic.
 - `\q` sale de la base y vuelve a la terminal.
 
-Desde tu computadora, la base está en `localhost` y el puerto `5432`. Adentro de Docker, la aplicación llega a la base por el nombre `db`. `localhost` adentro del contenedor es el propio contenedor.
+Desde tu computadora, PostgreSQL está en `localhost:5432` y Redis en `localhost:6379`. Adentro de Docker, la aplicación llega a ellos por sus nombres de servicio (`db` y `redis`). `localhost` dentro del contenedor es el propio contenedor.
 
 ### Comandos de todos los días
 
 | Comando | Para qué sirve |
 | --- | --- |
-| `docker compose up --build -d` | Enciende el proyecto y reconstruye la imagen si cambió el `Dockerfile` o `requirements.txt` |
-| `docker compose up -d` | Enciende el proyecto sin reconstruir. Sirve cuando solo cambió el código |
-| `docker compose ps` | Muestra si la aplicación y la base están corriendo |
-| `docker compose logs app` | Muestra lo que imprimió la aplicación |
-| `docker compose logs db` | Muestra lo que imprimió la base |
+| `docker compose up --build -d` | Enciende todo el stack y reconstruye la imagen si cambió `Dockerfile` o `requirements.txt` |
+| `docker compose up -d` | Enciende todo el stack sin reconstruir |
+| `docker compose ps` | Muestra el estado de `app`, `db` y `redis` |
+| `docker compose logs -f app` | Muestra los logs de la API en tiempo real (incluidos tiempos de caché Redis) |
+| `docker compose logs migraciones` | Muestra las migraciones aplicadas y el resultado de `crear_admin.py` |
+| `docker compose logs db` | Muestra lo que imprimió PostgreSQL |
+| `docker compose exec app python crear_admin.py` | Crea o verifica manualmente el usuario administrador |
+| `docker compose exec redis redis-cli KEYS "localidades:*"` | Lista las claves guardadas en caché de Redis |
+| `docker compose exec redis redis-cli FLUSHDB` | Vacía la caché de Redis manualmente |
+| `docker compose exec db psql -U travelcoop -d travelcoop` | Entra a PostgreSQL por consola |
 | `docker compose down` | Apaga los contenedores. Los datos de la base quedan guardados |
-| `docker compose down -v` | Apaga los contenedores y borra también los datos de la base |
-| `docker compose exec db psql -U travelcoop -d travelcoop` | Entra a la base para mirarla |
+| `docker compose down -v` | Apaga los contenedores y borra también los datos de la base (útil para probar desde cero) |
+| `ruff check .` | Verifica que no haya errores de estilo en todo el código (con `.venv` activo en `api/`) |
 
 Si editás un archivo de Python, el contenedor ve el cambio porque la carpeta `api` está compartida con el contenedor. Si el programa ya estaba corriendo, reiniciá la aplicación para que tome el cambio:
 
