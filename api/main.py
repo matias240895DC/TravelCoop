@@ -1,5 +1,6 @@
 import uvicorn
 from fastapi import FastAPI, Request, Response
+from fastapi.middleware.gzip import GZipMiddleware
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
@@ -18,6 +19,7 @@ app = FastAPI(
     docs_url=f"{api_prefix}/docs",
     redoc_url=f"{api_prefix}/redoc",
     openapi_url=f"{api_prefix}/openapi.json",
+    swagger_ui_parameters={"syntaxHighlight": False},
 )
 
 
@@ -30,6 +32,7 @@ def limite_superado(request: Request, exc: Exception) -> Response:
 
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, limite_superado)
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 app.include_router(router_master.router, prefix=api_prefix)
 

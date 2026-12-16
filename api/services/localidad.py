@@ -1,3 +1,5 @@
+import logging
+import time
 from decimal import Decimal
 from typing import Any
 from urllib.error import URLError
@@ -7,11 +9,14 @@ from sqlalchemy import func, insert, select
 from sqlalchemy.orm import Session
 
 from config.bd.models import Localidad
-from config.helpers import georef
+from config.helpers import cache, georef
 from config.helpers.paginado import paginar
 from schemas.localidad import ImportacionLocalidades
 
+logger = logging.getLogger("uvicorn")
+
 PAIS = "Argentina"
+PREFIJO_CACHE_LOCALIDADES = "localidades:"
 
 # PostgreSQL acepta hasta 65535 valores por consulta; cada localidad usa 7.
 TAMANIO_TANDA = 1000
@@ -21,8 +26,15 @@ ACENTOS_DESTINO = "aeiouu"
 _TABLA_SIN_TILDES = str.maketrans(ACENTOS_ORIGEN, ACENTOS_DESTINO)
 
 
-def _sin_tildes(texto: str) -> str:
+def normalizar_texto_busqueda(texto: str | None) -> str:
+    """Normaliza a minúsculas y sin tildes (usado en consultas SQL y claves de caché)."""
+    if not texto:
+        return ""
     return texto.strip().lower().translate(_TABLA_SIN_TILDES)
+
+
+def _sin_tildes(texto: str) -> str:
+    return normalizar_texto_busqueda(texto)
 
 
 def _columna_sin_tildes(columna: Any) -> Any:
@@ -61,6 +73,7 @@ def importar_localidades(db: Session) -> ImportacionLocalidades:
             detail=f"Las localidades ya están cargadas ({ya_importadas} registros).",
         )
 
+    t_georef = time.perf_counter()
     try:
         datos = georef.obtener_localidades()
     except (URLError, TimeoutError, ValueError, KeyError) as error:
@@ -68,12 +81,23 @@ def importar_localidades(db: Session) -> ImportacionLocalidades:
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="No se pudo obtener las localidades de la API del gobierno",
         ) from error
+    ms_georef = (time.perf_counter() - t_georef) * 1000
 
     filas = list({fila["id_georef"]: fila for fila in map(_a_fila, datos)}.values())
 
+    t_db = time.perf_counter()
     for i in range(0, len(filas), TAMANIO_TANDA):
         db.execute(insert(Localidad).values(filas[i : i + TAMANIO_TANDA]))
     db.commit()
+    ms_db = (time.perf_counter() - t_db) * 1000
+    cache.invalidar_prefijo(PREFIJO_CACHE_LOCALIDADES)
+
+    logger.info(
+        "[LOCALIDADES][IMPORTAR] Georef: %.1f ms | PostgreSQL INSERT (%d filas): %.1f ms",
+        ms_georef,
+        len(filas),
+        ms_db,
+    )
 
     return ImportacionLocalidades(importadas=len(filas))
 

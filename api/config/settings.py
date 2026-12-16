@@ -22,6 +22,11 @@ class Settings(BaseSettings):
     admin_apellido: str = "TravelCoop"
     admin_dni: str = "00000000"
 
+    redis_host: str = "redis"
+    redis_port: int = 6379
+    redis_db: int = 0
+    cache_ttl_localidades: int = 86400
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 
