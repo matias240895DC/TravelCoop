@@ -31,6 +31,21 @@ def asignar_rol_usuario(db: Session, id_usuario: int, id_rol: int) -> None:
         db.add(IntegraRol(id_usuario=id_usuario, id_rol=id_rol))
 
 
+def obtener_roles_usuario(db: Session, id_usuario: int) -> list[str]:
+    """Devuelve los nombres de los roles activos asignados al usuario en integra_rol."""
+    return list(
+        db.scalars(
+            select(Rol.nombre)
+            .join(IntegraRol, IntegraRol.id_rol == Rol.id)
+            .where(
+                IntegraRol.id_usuario == id_usuario,
+                Rol.active.is_(True),
+            )
+            .order_by(Rol.id)
+        ).all()
+    )
+
+
 def _buscar_rol(db: Session, id_rol: int) -> Rol:
     """Devuelve el rol o responde 404 si no existe."""
     rol = db.get(Rol, id_rol)

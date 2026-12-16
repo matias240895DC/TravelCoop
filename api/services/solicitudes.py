@@ -5,12 +5,60 @@ from fastapi import HTTPException, status
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, joinedload
 
-from config.bd.models import PasajeroViaje, Rol, Usuario, Vehiculo, Viaje
+from config.bd.models import Localidad, PasajeroViaje, Rol, Usuario, Vehiculo, Viaje
 from config.helpers.paginado import LIMITE_POR_DEFECTO, paginar
-from schemas.solicitudes import SolicitudResponse
+from schemas.solicitudes import (
+    SolicitudResponse,
+    UsuarioSolicitudResumen,
+    ViajeSolicitudResumen,
+)
 from services.admin import es_admin
+from services.calificacion import obtener_resumen_reputacion
 from services.rol import asignar_rol_usuario, obtener_rol_activo
 from services.viaje import usuario_tiene_viaje_activo
+
+
+def armar_solicitud_response(
+    db: Session, solicitud: PasajeroViaje
+) -> SolicitudResponse:
+    """Arma SolicitudResponse con los datos del usuario (y su reputación) y resumen del viaje."""
+    usuario = db.get(Usuario, solicitud.id_usuario)
+    viaje = db.get(Viaje, solicitud.id_viaje)
+
+    usuario_resumen: UsuarioSolicitudResumen | None = None
+    if usuario is not None:
+        promedio, total = obtener_resumen_reputacion(db, usuario.id)
+        usuario_resumen = UsuarioSolicitudResumen(
+            id=usuario.id,
+            nombre=usuario.nombre,
+            apellido=usuario.apellido,
+            email=usuario.email,
+            imagen=usuario.imagen,
+            promedio_calificacion=promedio,
+            total_calificaciones=total,
+        )
+
+    viaje_resumen: ViajeSolicitudResumen | None = None
+    if viaje is not None:
+        origen = db.get(Localidad, viaje.id_localidad_origen)
+        destino = db.get(Localidad, viaje.id_localidad_destino)
+        viaje_resumen = ViajeSolicitudResumen(
+            id=viaje.id,
+            fecha_salida=viaje.fecha_salida,
+            estado=viaje.estado,
+            origen=origen.nombre if origen else "",
+            destino=destino.nombre if destino else "",
+        )
+
+    return SolicitudResponse(
+        id=solicitud.id,
+        id_viaje=solicitud.id_viaje,
+        id_usuario=solicitud.id_usuario,
+        estado_reserva=solicitud.estado_reserva,
+        rol_participacion=solicitud.rol_participacion,
+        usuario=usuario_resumen,
+        viaje=viaje_resumen,
+    )
 
 
 def _ahora() -> datetime:
@@ -128,7 +176,7 @@ def crear_solicitud(
         existente.estado_reserva = "pendiente"
         db.commit()
         db.refresh(existente)
-        return SolicitudResponse.model_validate(existente)
+        return armar_solicitud_response(db, existente)
 
     rol_pasajero = obtener_rol_activo(db, "pasajero")
 
@@ -141,7 +189,7 @@ def crear_solicitud(
     db.add(nueva_solicitud)
     db.commit()
     db.refresh(nueva_solicitud)
-    return SolicitudResponse.model_validate(nueva_solicitud)
+    return armar_solicitud_response(db, nueva_solicitud)
 
 
 def resolver_solicitud(
@@ -203,8 +251,17 @@ def resolver_solicitud(
             detail="El pasajero ya canceló esta solicitud",
         )
 
-    if solicitud.estado_reserva == nuevo_estado:
-        return SolicitudResponse.model_validate(solicitud)
+    if solicitud.estado_reserva == "aceptada":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="La solicitud ya fue aceptada",
+        )
+
+    if solicitud.estado_reserva == "rechazada":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="La solicitud ya fue rechazada",
+        )
 
     if nuevo_estado == "aceptada":
         if usuario_tiene_viaje_activo(db, solicitud.id_usuario):
@@ -231,7 +288,7 @@ def resolver_solicitud(
         )
     db.commit()
     db.refresh(solicitud)
-    return SolicitudResponse.model_validate(solicitud)
+    return armar_solicitud_response(db, solicitud)
 
 
 def salir_de_viaje(
@@ -272,7 +329,7 @@ def salir_de_viaje(
     solicitud.estado_reserva = "cancelada"
     db.commit()
     db.refresh(solicitud)
-    return SolicitudResponse.model_validate(solicitud)
+    return armar_solicitud_response(db, solicitud)
 
 
 def listar_mis_solicitudes(

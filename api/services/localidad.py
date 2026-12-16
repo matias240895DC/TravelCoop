@@ -78,13 +78,10 @@ def importar_localidades(db: Session) -> ImportacionLocalidades:
     return ImportacionLocalidades(importadas=len(filas))
 
 
-def listar_localidades(
-    db: Session,
+def _consulta_localidades(
     nombre: str | None,
     provincia: str | None,
-    limit: int,
-    offset: int,
-) -> dict[str, Any]:
+) -> Any:
     consulta = select(Localidad).order_by(Localidad.provincia, Localidad.nombre)
     if nombre:
         consulta = consulta.where(
@@ -96,7 +93,28 @@ def listar_localidades(
                 f"%{_sin_tildes(provincia)}%"
             )
         )
+    return consulta
+
+
+def listar_localidades(
+    db: Session,
+    nombre: str | None,
+    provincia: str | None,
+    limit: int,
+    offset: int,
+) -> dict[str, Any]:
+    consulta = _consulta_localidades(nombre=nombre, provincia=provincia)
     return paginar(db, consulta, limit=limit, offset=offset)
+
+
+def listar_todas_localidades(
+    db: Session,
+    nombre: str | None,
+    provincia: str | None,
+) -> list[Localidad]:
+    """Devuelve todas las localidades coincidentes sin paginar (ideal para combos/selects)."""
+    consulta = _consulta_localidades(nombre=nombre, provincia=provincia)
+    return list(db.scalars(consulta).all())
 
 
 def obtener_localidad(db: Session, id_localidad: int) -> Localidad:

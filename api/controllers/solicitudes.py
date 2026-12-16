@@ -53,7 +53,16 @@ def listar_mis_solicitudes(
         limit=limit,
         offset=offset,
     )
-    return Paginado[SolicitudResponse].model_validate(resultado)
+    items = [
+        solicitudes_service.armar_solicitud_response(db, s)
+        for s in resultado["items"]
+    ]
+    return Paginado[SolicitudResponse](
+        items=items,
+        total=resultado["total"],
+        limit=resultado["limit"],
+        offset=resultado["offset"],
+    )
 
 
 def listar_solicitudes_viaje(
@@ -72,4 +81,13 @@ def listar_solicitudes_viaje(
         limit=limit,
         offset=offset,
     )
-    return Paginado[SolicitudResponse].model_validate(resultado)
+    items = [
+        solicitudes_service.armar_solicitud_response(db, s)
+        for s in resultado["items"]
+    ]
+    return Paginado[SolicitudResponse](
+        items=items,
+        total=resultado["total"],
+        limit=resultado["limit"],
+        offset=resultado["offset"],
+    )

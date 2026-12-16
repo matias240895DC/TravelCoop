@@ -7,7 +7,12 @@ from config.bd.database import get_db
 from config.bd.models import Usuario
 from config.helpers.seguridad import get_current_user
 from controllers import vehiculos as vehiculos_controller
-from schemas.vehiculos import VehiculoCreate, VehiculoResponse, VehiculoUpdate
+from schemas.vehiculos import (
+    VehiculoCreate,
+    VehiculoEliminadoResponse,
+    VehiculoResponse,
+    VehiculoUpdate,
+)
 
 router = APIRouter(prefix="/vehiculos", tags=["Vehiculos"])
 
@@ -60,13 +65,14 @@ def editar_vehiculo(
 @router.delete(
     "/{id_vehiculo}",
     summary="Eliminar un vehículo del usuario",
-    status_code=status.HTTP_204_NO_CONTENT,
+    response_model=VehiculoEliminadoResponse,
+    status_code=status.HTTP_200_OK,
 )
 def eliminar_vehiculo(
     id_vehiculo: int,
     db: Annotated[Session, Depends(get_db)],
     usuario: Annotated[Usuario, Depends(get_current_user)],
-) -> None:
+) -> VehiculoEliminadoResponse:
     return vehiculos_controller.eliminar_vehiculo(
         db=db,
         id_vehiculo=id_vehiculo,
