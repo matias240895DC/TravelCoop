@@ -11,3 +11,4 @@ class UsuarioAdmin(BaseModel):
     apellido: str
     email: str
     active: bool
+    roles: list[str] = []

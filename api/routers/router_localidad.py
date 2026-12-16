@@ -53,6 +53,29 @@ def listar_localidades(
 
 
 @router.get(
+    "/todas",
+    summary="Listar todas las localidades sin paginar (para cargar en un select)",
+    response_model=list[LocalidadResponse],
+)
+def listar_todas_localidades(
+    db: Annotated[Session, Depends(get_db)],
+    nombre: Annotated[
+        str | None,
+        Query(description="Nombre de ciudad o localidad (ej: Posadas, Jardin America)"),
+    ] = None,
+    provincia: Annotated[
+        str | None,
+        Query(description="Nombre de provincia (ej: Misiones, Cordoba)"),
+    ] = None,
+) -> list[LocalidadResponse]:
+    return localidad_controller.listar_todas_localidades(
+        db=db,
+        nombre=nombre,
+        provincia=provincia,
+    )
+
+
+@router.get(
     "/{id_localidad}",
     summary="Obtener una localidad",
     response_model=LocalidadResponse,

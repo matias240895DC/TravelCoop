@@ -57,3 +57,4 @@ class UsuarioResponse(BaseModel):
     telefono: str | None
     direccion: str | None
     active: bool
+    roles: list[str] = []

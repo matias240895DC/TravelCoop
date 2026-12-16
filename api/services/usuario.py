@@ -112,6 +112,11 @@ def editar_usuario(db: Session, id_usuario: int, datos: UsuarioUpdate) -> Usuari
 def activar_usuario(db: Session, id_usuario: int) -> Usuario:
     """Vuelve a habilitar a un usuario bloqueado."""
     usuario = _buscar_usuario(db, id_usuario)
+    if usuario.active:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="El usuario ya se encuentra activado.",
+        )
     usuario.active = True
     db.commit()
     db.refresh(usuario)
@@ -129,6 +134,11 @@ def desactivar_usuario(db: Session, id_usuario: int, id_admin_actual: int) -> Us
             detail="No podés desactivar tu propio usuario.",
         )
     usuario = _buscar_usuario(db, id_usuario)
+    if not usuario.active:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="El usuario ya se encuentra desactivado.",
+        )
     usuario.active = False
     db.commit()
     db.refresh(usuario)

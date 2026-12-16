@@ -103,6 +103,12 @@ class Viaje(Base):
     id_localidad_destino: Mapped[int] = mapped_column(ForeignKey("localidad.id"))
 
     vehiculo: Mapped["Vehiculo"] = relationship(back_populates="viajes")
+    localidad_origen: Mapped["Localidad"] = relationship(
+        foreign_keys=[id_localidad_origen]
+    )
+    localidad_destino: Mapped["Localidad"] = relationship(
+        foreign_keys=[id_localidad_destino]
+    )
 
 
 class ViajeLocalidad(Base):
@@ -135,6 +141,14 @@ class PasajeroViaje(Base):
 
 class Calificacion(Base):
     __tablename__ = "calificacion"
+    __table_args__ = (
+        UniqueConstraint(
+            "id_viaje",
+            "id_usuario_calificador",
+            "id_usuario_calificado",
+            name="uq_calificacion_viaje_calificador_calificado",
+        ),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     descripcion: Mapped[str | None] = mapped_column(Text)
@@ -142,6 +156,13 @@ class Calificacion(Base):
     id_viaje: Mapped[int] = mapped_column(ForeignKey("viaje.id"))
     id_usuario_calificador: Mapped[int] = mapped_column(ForeignKey("usuario.id"))
     id_usuario_calificado: Mapped[int] = mapped_column(ForeignKey("usuario.id"))
+
+    calificador: Mapped["Usuario"] = relationship(
+        foreign_keys=[id_usuario_calificador]
+    )
+    calificado: Mapped["Usuario"] = relationship(
+        foreign_keys=[id_usuario_calificado]
+    )
 
 
 class Chat(Base):

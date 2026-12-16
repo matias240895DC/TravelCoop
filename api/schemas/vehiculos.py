@@ -17,6 +17,17 @@ class VehiculoUpdate(BaseModel):
     descripcion: str | None = Field(default=None, max_length=500)
 
 
+class UsuarioVehiculoResumen(BaseModel):
+    """Datos del dueño del vehículo."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    nombre: str
+    apellido: str
+    email: str
+
+
 class VehiculoResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -27,3 +38,8 @@ class VehiculoResponse(BaseModel):
     lugares: int
     descripcion: str | None
     id_usuario: int
+    usuario: UsuarioVehiculoResumen | None = None
+
+
+class VehiculoEliminadoResponse(BaseModel):
+    mensaje: str

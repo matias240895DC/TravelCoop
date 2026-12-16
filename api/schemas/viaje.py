@@ -37,6 +37,43 @@ class DeleteViaje(BaseModel):
     )
 
 
+class LocalidadViajeResumen(BaseModel):
+    """Datos geográficos resumidos de origen o destino del viaje."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    nombre: str
+    ciudad: str | None
+    provincia: str | None
+    pais: str
+
+
+class VehiculoViajeResumen(BaseModel):
+    """Datos del vehículo asignado al viaje."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    patente: str
+    marca: str
+    modelo: str
+    lugares: int
+    descripcion: str | None
+
+
+class OrganizadorViajeResumen(BaseModel):
+    """Datos públicos y reputación del organizador del viaje."""
+
+    id: int
+    nombre: str
+    apellido: str
+    email: str
+    imagen: str | None
+    promedio_calificacion: float | None = None
+    total_calificaciones: int = 0
+
+
 class ViajeResponse(BaseModel):
     # Permite convertir automáticamente los atributos de un objeto en un diccionario
     model_config = ConfigDict(from_attributes=True)
@@ -52,6 +89,10 @@ class ViajeResponse(BaseModel):
     id_localidad_origen: int
     id_localidad_destino: int
     lugares_libres: int = 0
+    localidad_origen: LocalidadViajeResumen | None = None
+    localidad_destino: LocalidadViajeResumen | None = None
+    vehiculo_datos: VehiculoViajeResumen | None = None
+    organizador_datos: OrganizadorViajeResumen | None = None
 
 
 class ViajeDetalleResponse(ViajeResponse):
