@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
 from config.bd.database import get_db
@@ -42,7 +42,7 @@ def listar_localidades(
     ] = None,
     limit: int = LIMITE_POR_DEFECTO,
     offset: int = 0,
-) -> Paginado[LocalidadResponse]:
+) -> Response:
     return localidad_controller.listar_localidades(
         db=db,
         nombre=nombre,
@@ -67,7 +67,7 @@ def listar_todas_localidades(
         str | None,
         Query(description="Nombre de provincia (ej: Misiones, Cordoba)"),
     ] = None,
-) -> list[LocalidadResponse]:
+) -> Response:
     return localidad_controller.listar_todas_localidades(
         db=db,
         nombre=nombre,
@@ -83,5 +83,5 @@ def listar_todas_localidades(
 def obtener_localidad(
     id_localidad: int,
     db: Annotated[Session, Depends(get_db)],
-) -> LocalidadResponse:
+) -> Response:
     return localidad_controller.obtener_localidad(db=db, id_localidad=id_localidad)

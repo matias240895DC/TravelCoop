@@ -53,6 +53,9 @@ services:
       migraciones:
         # Espera a que las migraciones terminen sin error. Si fallan, la aplicación no arranca.
         condition: service_completed_successfully
+      redis:
+        # Espera a que Redis responda al healthcheck antes de levantar la aplicación.
+        condition: service_healthy
 
     # Carpeta de tu proyecto : carpeta /app de adentro del contenedor.
     # Si editás un archivo en tu máquina, el contenedor ve ese cambio sin reconstruir la imagen.
@@ -99,6 +102,17 @@ services:
 
       # Si falla 10 veces seguidas, la base queda marcada como enferma y la app no arranca.
       retries: 10
+
+  # Caché en memoria con Redis (usado para acelerar consultas repetidas como localidades).
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
 
 # Discos que Compose tiene que crear. El nombre tiene que coincidir con el de volumes de db.
 volumes:

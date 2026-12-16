@@ -72,3 +72,6 @@ pydantic-settings==2.16.4
 
 # Revisa que un email tenga forma de email válido (lo usa EmailStr de Pydantic).
 email-validator==2.4.0
+
+# Cliente oficial de Redis para caché en memoria (usado en localidades).
+redis==8.2.1
