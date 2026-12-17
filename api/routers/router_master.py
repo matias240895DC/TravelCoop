@@ -6,6 +6,7 @@ from routers import (
     router_calificacion,
     router_health,
     router_localidad,
+    router_perfil,
     router_rol,
     router_solicitudes,
     router_usuario,
@@ -21,6 +22,7 @@ router.include_router(router_solicitudes.router)
 router.include_router(router_calificacion.router)
 router.include_router(router_auth.router)
 router.include_router(router_viaje.router)
+router.include_router(router_perfil.router)
 router.include_router(router_usuario.router)
 router.include_router(router_rol.router)
 router.include_router(router_localidad.router)
