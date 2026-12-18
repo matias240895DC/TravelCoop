@@ -1,8 +1,30 @@
 # Este archivo le dice a Docker qué programas encender y cómo se conectan.
 # Compose lee el .env de esta misma carpeta y reemplaza lo que está escrito como ${NOMBRE}.
 
-# Lista de programas. Acá hay dos: la aplicación y la base de datos.
+# Lista de programas. Acá hay tres: las migraciones, la aplicación y la base de datos.
 services:
+
+  # Aplica las migraciones de Alembic y se apaga. Crea o actualiza las tablas de la base.
+  migraciones:
+
+    # Usa la misma imagen que la aplicación: tiene Alembic y el código de las migraciones.
+    build: .
+
+    # Corre esto en vez del CMD del Dockerfile. "head" es la última migración que existe.
+    command: ["sh", "-c", "alembic upgrade head && python crear_admin.py"]
+
+    # Necesita las mismas variables que la aplicación para conectarse a la base.
+    env_file:
+      - .env
+
+    # No puede migrar hasta que la base acepte conexiones.
+    depends_on:
+      db:
+        condition: service_healthy
+
+    # Ve las migraciones nuevas de alembic/versions sin reconstruir la imagen.
+    volumes:
+      - .:/app
 
   # La aplicación de TravelCoop. Se construye con el Dockerfile de esta carpeta.
   app:
@@ -15,15 +37,24 @@ services:
     env_file:
       - .env
 
+    environment:
+      - TZ=America/Argentina/Buenos_Aires
+
     # Puerto de tu computadora : puerto de adentro del contenedor.
     # Si APP_PORT vale 8000, abrir localhost:8000 llega al puerto 8000 de la aplicación.
     ports:
       - "${APP_PORT}:8000"
 
-    # La aplicación no arranca hasta que la base cumpla la condición de abajo.
+    # La aplicación no arranca hasta que se cumplan las condiciones de abajo.
     depends_on:
       db:
         # Espera a que el control de salud de db haya pasado, no solo a que el contenedor exista.
+        condition: service_healthy
+      migraciones:
+        # Espera a que las migraciones terminen sin error. Si fallan, la aplicación no arranca.
+        condition: service_completed_successfully
+      redis:
+        # Espera a que Redis responda al healthcheck antes de levantar la aplicación.
         condition: service_healthy
 
     # Carpeta de tu proyecto : carpeta /app de adentro del contenedor.
@@ -41,6 +72,9 @@ services:
     # POSTGRES_USER, POSTGRES_PASSWORD y POSTGRES_DB.
     env_file:
       - .env
+
+    environment:
+      - TZ=America/Argentina/Buenos_Aires
 
     # Desde tu computadora te conectás a localhost, en el puerto que dice POSTGRES_PORT.
     # Adentro del contenedor PostgreSQL escucha siempre en el 5432.
@@ -68,6 +102,17 @@ services:
 
       # Si falla 10 veces seguidas, la base queda marcada como enferma y la app no arranca.
       retries: 10
+
+  # Caché en memoria con Redis (usado para acelerar consultas repetidas como localidades).
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
 
 # Discos que Compose tiene que crear. El nombre tiene que coincidir con el de volumes de db.
 volumes:
