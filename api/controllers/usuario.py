@@ -47,3 +47,6 @@ def desactivar_usuario(
 ) -> UsuarioResponse:
     usuario = usuario_service.desactivar_usuario(db, id_usuario, id_admin_actual)
     return _armar_usuario_response(db, usuario)
+
+def ver_mi_perfil(db: Session, usuario_actual: Usuario) -> UsuarioResponse:
+    return _armar_usuario_response(db, usuario_actual)
